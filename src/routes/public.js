@@ -8,7 +8,7 @@ const { feeLabel } = require('../helpers');
 const router = express.Router();
 
 const recentJobs = db.prepare(`
-  SELECT id, sector, title, trade, suburb, budget, created_at,
+  SELECT id, sector, title, trade, suburb, budget, quick, created_at,
     (SELECT COUNT(*) FROM quotes WHERE job_id = jobs.id AND status != 'withdrawn') AS quote_count
   FROM jobs WHERE status = 'open' ORDER BY created_at DESC LIMIT 5`);
 
@@ -62,6 +62,18 @@ for (const sector of C.SECTORS) {
     });
   });
 }
+
+// Quick jobs: small jobs with a set scope, like an oven swap. Each one opens a prefilled job form.
+const openQuick = db.prepare("SELECT quick, COUNT(*) AS n FROM jobs WHERE status = 'open' AND quick IS NOT NULL GROUP BY quick");
+router.get('/quick-jobs', (req, res) => {
+  const open = Object.fromEntries(openQuick.all().map((r) => [r.quick, r.n]));
+  res.render('pages/quick-jobs', {
+    title: 'Quick jobs: oven swaps, taps, lights and more',
+    description: 'Small jobs done fast in Perth and WA: oven and cooktop swaps, taps, toilets, light fittings, TV mounting and more. Post in a minute and get quotes from checked tradies.',
+    open,
+    openTotal: Object.values(open).reduce((a, b) => a + b, 0),
+  });
+});
 
 router.get('/how-it-works', (req, res) => {
   res.render('pages/how', {

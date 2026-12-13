@@ -10,6 +10,7 @@ const { locals, formatAbn } = require('./src/helpers');
 const { loadSession, verifyCsrf } = require('./src/middleware');
 const seo = require('./src/seo');
 const { TRADE_INFO, REGION_INFO } = require('./src/seo-content');
+const { QUICK_JOBS, quickBySlug, quickName, FEATURED: QUICK_FEATURED } = require('./src/quickjobs');
 const { PHOTOS } = require('./src/photos');
 const db = require('./src/db');
 const mailer = require('./src/mailer');
@@ -25,6 +26,10 @@ Object.assign(app.locals, locals, {
   supportEmail: config.supportEmail,
   feePercent: config.feePercent,
   TRADE_INFO,
+  QUICK_JOBS,
+  quickBySlug,
+  quickName,
+  QUICK_FEATURED,
   REGION_INFO,
   PHOTOS,
   plausibleDomain: config.plausibleDomain,

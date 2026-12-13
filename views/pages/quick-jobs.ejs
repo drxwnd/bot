@@ -1,0 +1,30 @@
+<%- include('../partials/head') %>
+<div class="wrap page">
+  <div class="page-head" style="padding-top:0">
+    <span class="eyebrow">Small jobs, done fast</span>
+    <h1>Quick jobs</h1>
+    <p>Oven swaps, new taps, light fittings and other small jobs. Pick one, add a photo and your suburb, and checked local tradies send you a price. It takes about a minute to post.</p>
+  </div>
+
+  <ul class="quick-grid">
+    <% QUICK_JOBS.forEach(q => { %>
+      <li>
+        <a class="quick-card" href="/jobs/new?quick=<%= q.slug %>">
+          <span class="quick-trade"><%= tradeName[q.trade] %></span>
+          <strong><%= q.name %></strong>
+          <span class="quick-blurb"><%= q.blurb %></span>
+          <span class="quick-go">Post this job<% if (open[q.slug]) { %> <span class="muted">&middot; <%= open[q.slug] %> open now</span><% } %></span>
+        </a>
+      </li>
+    <% }) %>
+  </ul>
+
+  <p class="muted" style="margin-top:28px">Something else? <a href="/jobs/new">Post any job</a>, big or small.</p>
+
+  <section class="quick-tradies">
+    <h2>Tradies: quick jobs, quick cash</h2>
+    <p>Small jobs you can fit in between bigger work. The customer's payment is held before you start, and it's released to you when they sign off.<% if (openTotal) { %> There <%= openTotal === 1 ? 'is' : 'are' %> <strong><%= openTotal %></strong> open now.<% } %></p>
+    <p style="margin-top:16px"><a class="btn" href="/jobs?size=quick">See open quick jobs</a> <% if (!user) { %><a class="link-plain" href="/signup?as=tradie" style="margin-left:16px">Join as a tradie</a><% } %></p>
+  </section>
+</div>
+<%- include('../partials/foot') %>

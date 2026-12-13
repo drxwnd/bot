@@ -108,14 +108,14 @@ tradie('chris@demo.local', 'Chris Adams', '0410 123 123', {
 
 // ---- Jobs ----
 const insertJob = db.prepare(`
-  INSERT INTO jobs (customer_id, sector, title, trade, suburb, postcode, address, region, description, requirements, budget, timing, status, created_at)
-  VALUES (@customer, @sector, @title, @trade, @suburb, @postcode, @address, @region, @description, @requirements, @budget, @timing, @status, datetime('now'))`);
+  INSERT INTO jobs (customer_id, sector, title, trade, suburb, postcode, address, region, description, requirements, budget, timing, status, quick, created_at)
+  VALUES (@customer, @sector, @title, @trade, @suburb, @postcode, @address, @region, @description, @requirements, @budget, @timing, @status, @quick, datetime('now'))`);
 
 function job(p) {
   const place = locate(p.address);
   if (place.error) throw new Error(`Bad demo address: ${p.address}`);
   const { days, hours, ...fields } = p;
-  const info = insertJob.run({ requirements: null, status: 'open', ...fields, ...place });
+  const info = insertJob.run({ requirements: null, status: 'open', quick: null, ...fields, ...place });
   const id = Number(info.lastInsertRowid);
   db.prepare(`UPDATE jobs SET created_at = ${ago(days || 0, hours || 0)} WHERE id = ?`).run(id);
   return id;
@@ -169,6 +169,19 @@ const board = job({
   description: "1960s house still on ceramic fuses. Insurance company has asked us to upgrade the board and fit RCDs on all circuits. About 10 circuits. Board is on the front verandah.",
 });
 quote(board, coastline, 2650, 'Replace the old fuse board with a new enclosure and circuit breakers, RCBOs on every circuit, new main switch, and test and tag every circuit with a certificate for your insurer. Half a day, power off for about four hours.', '2026-10-28', 'pending', 18);
+
+// Quick jobs: small, set-scope jobs from the Quick jobs page.
+job({
+  customer: sarah, sector: 'housing', title: 'Oven swap or removal', trade: 'electrical', quick: 'oven-swap',
+  address: '22 Hampton Rd, Fremantle WA 6160', budget: 'under-500', timing: 'two-weeks', hours: 5,
+  description: "New 60cm wall oven bought and delivered. Need the old one disconnected and taken away, and the new one fitted and wired in. Same size and spot.",
+});
+
+job({
+  customer: tom, sector: 'housing', title: 'Tap or mixer swap', trade: 'plumbing', quick: 'tap-swap',
+  address: '9 Canning Rd, Kalamunda WA 6076', budget: 'under-500', timing: 'urgent', hours: 2,
+  description: 'Kitchen mixer tap drips constantly and the handle is loose. I have a new mixer ready to go in.',
+});
 
 job({
   customer: tom, sector: 'housing', title: 'Replace gutters and downpipes on a single-storey house', trade: 'roofing',

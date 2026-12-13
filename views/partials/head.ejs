@@ -68,7 +68,8 @@
     <a class="logo" href="/"><%- include('mark') %>tradebench</a>
 
     <nav class="nav" aria-label="Main">
-      <% SECTORS.forEach(s => { %><a href="<%= s.path %>" class="<%= path === s.path ? 'on' : '' %>"><%= s.name %></a><% }) %>
+      <a href="/quick-jobs" class="<%= path === '/quick-jobs' ? 'on' : '' %>">Quick jobs</a>
+      <a href="/trades" class="<%= path.startsWith('/trades') ? 'on' : '' %>">Find a tradie</a>
       <a href="/jobs" class="<%= path === '/jobs' ? 'on' : '' %>">Browse jobs</a>
       <a href="/for-tradies" class="<%= path === '/for-tradies' ? 'on' : '' %>">For tradies</a>
       <div class="right">
@@ -88,7 +89,8 @@
       <summary>Menu</summary>
       <div class="panel">
         <% if (!user || (user.role !== 'tradie' && can('post'))) { %><a href="<%= user ? '/jobs/new' : '/start' %>"><strong><%= user ? 'Post a job' : 'Get started' %></strong></a><% } %>
-        <% SECTORS.forEach(s => { %><a href="<%= s.path %>"><%= s.name %></a><% }) %>
+        <a href="/quick-jobs">Quick jobs</a>
+        <a href="/trades">Find a tradie</a>
         <a href="/jobs">Browse jobs</a>
         <a href="/how-it-works">How it works</a>
         <a href="/for-tradies">For tradies</a>

@@ -118,6 +118,8 @@ addColumn('jobs', 'requirements', 'TEXT');
 // new-job alert went to (for the admin's alerts).
 addColumn('jobs', 'awarded_at', 'TEXT');
 addColumn('jobs', 'alerted', 'INTEGER');
+// Quick jobs (src/quickjobs.js): the kind of small job this is, or null for an ordinary job.
+addColumn('jobs', 'quick', 'TEXT');
 addColumn('tradie_profiles', 'sectors', "TEXT NOT NULL DEFAULT 'housing'");
 addColumn('tradie_profiles', 'tickets', 'TEXT');
 

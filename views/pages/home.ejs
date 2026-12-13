@@ -8,9 +8,10 @@
     <div class="hero-copy">
       <p class="eyebrow rise">Perth and regional WA</p>
       <h1 class="rise">Get quotes from checked tradies across WA</h1>
-      <p class="lede rise">Post a repair, maintenance or building job for a home, a hotel or a mine site. It's free to post. Tradies send you a price, and your payment is held until the work is finished.</p>
+      <p class="lede rise">Post any job, from an oven swap to a new bathroom. It's free. Local tradies send you a price, and your payment is held until the work is finished.</p>
       <div class="ctas rise">
         <a class="btn accent big" href="/jobs/new">Post a job</a>
+        <a class="btn ghost big" href="/quick-jobs">Quick jobs</a>
         <a class="link-plain" href="/start?path=tradie">I'm a tradie</a>
       </div>
     </div>
@@ -41,33 +42,37 @@
 
 <section class="section">
   <div class="wrap">
-    <h2>What kind of work?</h2>
-    <div class="tiles">
-      <div class="tile">
-        <%- include('../partials/photo', { photo: 'tileHousing', sizes: '(max-width: 900px) 100vw, 380px' }) %>
-        <div class="tile-body">
-          <h3><a class="tile-link" href="/housing">Housing</a></h3>
-          <p>Repairs, maintenance and renovations for homeowners, landlords and property managers.</p>
-          <span class="tile-go">Home jobs</span>
-        </div>
-      </div>
-      <div class="tile">
-        <%- include('../partials/photo', { photo: 'tileHotels', sizes: '(max-width: 900px) 100vw, 380px' }) %>
-        <div class="tile-body">
-          <h3><a class="tile-link" href="/hotels">Hotels</a></h3>
-          <p>Room repairs, air con, bathrooms and refurbishments, worked around your guests.</p>
-          <span class="tile-go">Hotel jobs</span>
-        </div>
-      </div>
-      <div class="tile">
-        <%- include('../partials/photo', { photo: 'tileMining', sizes: '(max-width: 900px) 100vw, 380px' }) %>
-        <div class="tile-body">
-          <h3><a class="tile-link" href="/mining">Mining</a></h3>
-          <p>Camp maintenance, workshop repairs and fabrication, with site requirements listed up front.</p>
-          <span class="tile-go">Mining jobs</span>
-        </div>
-      </div>
+    <div class="section-head">
+      <h2>Quick jobs</h2>
+      <p class="muted">Small jobs, sorted fast. Pick one and post it in about a minute.</p>
     </div>
+    <ul class="quick-grid compact">
+      <% QUICK_FEATURED.map(s => quickBySlug[s]).forEach(q => { %>
+        <li>
+          <a class="quick-card" href="/jobs/new?quick=<%= q.slug %>">
+            <span class="quick-trade"><%= tradeName[q.trade] %></span>
+            <strong><%= q.name %></strong>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+    <p class="section-link"><a href="/quick-jobs">All <%= QUICK_JOBS.length %> quick jobs</a></p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Bigger jobs</h2>
+      <p class="muted">Renovations, bathrooms, roofs, fences and more. Post the job and compare fixed quotes.</p>
+    </div>
+    <ul class="trade-list">
+      <% ['plumbing', 'electrical', 'tiling', 'painting', 'carpentry', 'roofing', 'aircon', 'landscaping'].filter(s => TRADE_INFO[s]).forEach(s => { %>
+        <li><a href="/trades/<%= s %>"><%= TRADE_INFO[s].plural %></a></li>
+      <% }) %>
+      <li><a href="/trades">All trades</a></li>
+    </ul>
+    <p class="small muted" style="margin-top:18px">Work for a hotel, short-stay or mine site? See <a href="/hotels">hotel jobs</a> and <a href="/mining">mining jobs</a>.</p>
   </div>
 </section>
 
@@ -81,7 +86,7 @@
       </li>
       <li>
         <h3>Compare quotes</h3>
-        <p>Tradies who cover your area send a fixed price. Every one has had their ABN, insurance and any licence their trade needs checked.</p>
+        <p>Local tradies send a fixed price. Every one has had their ABN, insurance and any licence their trade needs checked.</p>
       </li>
       <li>
         <h3>Accept and pay</h3>
@@ -93,18 +98,6 @@
       </li>
     </ol>
     <p class="section-link"><a href="/how-it-works">More about how it works</a></p>
-  </div>
-</section>
-
-<section class="section">
-  <div class="wrap">
-    <h2>What do you need done?</h2>
-    <ul class="trade-list">
-      <% TRADES.filter(t => TRADE_INFO[t.slug]).forEach(t => { %>
-        <li><a href="/trades/<%= t.slug %>"><%= t.name %></a></li>
-      <% }) %>
-      <li><a href="/jobs/new?trade=other">Something else</a></li>
-    </ul>
   </div>
 </section>
 

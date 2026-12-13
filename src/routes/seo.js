@@ -38,7 +38,7 @@ const q = {
     WHERE p.status IN ('held', 'released') AND p.paid_at > datetime('now', '-12 months')
     GROUP BY j.trade, j.region HAVING COUNT(*) >= @min`),
   tradieAreas: db.prepare(`SELECT trades, regions FROM tradie_profiles WHERE status = 'approved'`),
-  openJobs: db.prepare(`SELECT id, sector, trade, region, created_at FROM jobs WHERE status = 'open' ORDER BY created_at DESC LIMIT 5000`),
+  openJobs: db.prepare(`SELECT id, sector, trade, region, quick, created_at FROM jobs WHERE status = 'open' ORDER BY created_at DESC LIMIT 5000`),
   // What customers actually paid for this kind of job in the last year (the quote, not our fees).
   paidPrices: db.prepare(`
     SELECT p.amount_cents FROM payments p JOIN jobs j ON j.id = p.job_id
@@ -252,6 +252,7 @@ router.get('/sitemap.xml', (req, res) => {
   add('/jobs', newestJob(() => true));
   for (const s of C.SECTORS) add(s.path, newestJob((j) => j.sector === s.slug));
   add('/how-it-works');
+  add('/quick-jobs', newestJob((j) => j.quick));
   add('/for-tradies');
   add('/trades');
   add('/areas');

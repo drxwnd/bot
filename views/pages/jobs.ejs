@@ -28,8 +28,9 @@
         <%- include('../partials/region-options', { selected: region }) %>
       </select>
     </div>
+    <label class="check-row quick-filter"><input type="checkbox" name="size" value="quick" <%= quickOnly ? 'checked' : '' %>> <span>Quick jobs only</span></label>
     <button class="btn ghost">Filter</button>
-    <% if (trade || region || sector) { %><a href="/jobs" class="small" style="padding-bottom:12px">Clear</a><% } %>
+    <% if (trade || region || sector || quickOnly) { %><a href="/jobs" class="small" style="padding-bottom:12px">Clear</a><% } %>
   </form>
 
   <div class="page" style="padding-top:0">

@@ -167,3 +167,40 @@ test('the admin page counts users by type', async () => {
   assert.match(res.text, /2 new accounts \(1 customer, 1 tradie\)/);
   assert.match(res.text, /mia@test\.local/);
 });
+
+test('quick jobs: pick one, the form is filled in, and it shows on the board with a tag', async () => {
+  const b = browser();
+  let res = await b.get('/quick-jobs');
+  assert.strictEqual(res.status, 200);
+  assert.match(res.text, /Oven swap or removal/);
+  assert.match(res.text, /href="\/jobs\/new\?quick=oven-swap"/);
+
+  res = await b.get('/jobs/new?quick=oven-swap');
+  assert.match(res.text, /Quick job: Oven swap or removal/);
+  assert.match(res.text, /licensed electrician/);
+  assert.match(res.text, /name="quick" value="oven-swap"/);
+  assert.match(res.text, /value="electrical" selected/);
+  assert.match(res.text, /value="under-500" selected/);
+  assert.match(res.text, /value="Oven swap or removal"/);
+
+  // An unknown quick job is just an ordinary form.
+  res = await b.get('/jobs/new?quick=__proto__');
+  assert.doesNotMatch(res.text, /Quick job:/);
+
+  res = await b.form('/jobs', {
+    quick: 'oven-swap', sector: 'housing', title: 'Oven swap or removal', trade: 'electrical', address: '1 Test St, Bayswater WA 6053',
+    description: 'New 60cm wall oven bought. Take the old one out and away, and wire the new one in.', budget: 'under-500', timing: 'two-weeks',
+    name: 'Ollie', email: 'ollie@test.local', password: 'longpassword',
+  });
+  assert.strictEqual(res.status, 302);
+  const jobId = Number(res.location.split('/').pop());
+  assert.strictEqual(db.prepare('SELECT quick FROM jobs WHERE id = ?').get(jobId).quick, 'oven-swap');
+
+  const board = await browser().get('/jobs?size=quick');
+  assert.match(board.text, /Quick job/);
+  assert.match(board.text, new RegExp(`/jobs/${jobId}`));
+  // Ordinary jobs don't show on the quick board.
+  assert.doesNotMatch(board.text, /Service four split systems/);
+  assert.match((await browser().get('/quick-jobs')).text, /1 open now/);
+  assert.match((await browser().get('/sitemap.xml')).text, /\/quick-jobs/);
+});

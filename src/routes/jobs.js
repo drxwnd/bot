@@ -10,6 +10,7 @@ const { parseDollars, money, hasContactDetails, oneLine, quoteVersion } = requir
 const { limit } = require('../ratelimit');
 const accounts = require('../accounts');
 const indexnow = require('../indexnow');
+const { quickBySlug, quickName } = require('../quickjobs');
 const verification = require('../verification');
 const seo = require('../seo');
 const { locate, errorMessage } = require('../locality');
@@ -50,12 +51,12 @@ const q = {
     FROM jobs j JOIN users u ON u.id = j.customer_id WHERE j.id = ?`),
   photos: db.prepare('SELECT filename FROM job_photos WHERE job_id = ?'),
   insertJob: db.prepare(`
-    INSERT INTO jobs (customer_id, sector, title, trade, suburb, postcode, address, region, description, requirements, budget, timing)
-    VALUES (@customer_id, @sector, @title, @trade, @suburb, @postcode, @address, @region, @description, @requirements, @budget, @timing)`),
+    INSERT INTO jobs (customer_id, sector, title, trade, suburb, postcode, address, region, description, requirements, budget, timing, quick)
+    VALUES (@customer_id, @sector, @title, @trade, @suburb, @postcode, @address, @region, @description, @requirements, @budget, @timing, @quick)`),
   insertPhoto: db.prepare('INSERT INTO job_photos (job_id, filename) VALUES (?, ?)'),
   // Open jobs like this one, nearest first, for when this one's been filled.
   related: db.prepare(`
-    SELECT j.id, j.sector, j.title, j.trade, j.suburb, j.region, j.budget, j.timing, j.description, j.created_at,
+    SELECT j.id, j.sector, j.title, j.trade, j.suburb, j.region, j.budget, j.timing, j.quick, j.description, j.created_at,
       (SELECT COUNT(*) FROM quotes WHERE job_id = j.id AND status != 'withdrawn') AS quote_count,
       (SELECT COUNT(*) FROM job_photos WHERE job_id = j.id) AS photo_count
     FROM jobs j WHERE j.status = 'open' AND j.trade = @trade AND j.id != @id
@@ -120,29 +121,33 @@ router.get('/jobs', (req, res) => {
   const trade = C.oneOf(C.tradeName, req.query.trade);
   const region = C.oneOf(C.regionName, req.query.region);
   const sector = C.oneOf(C.sectorName, req.query.sector);
+  // ?size=quick shows only quick jobs (small jobs with a set scope).
+  const quickOnly = req.query.size === 'quick';
   const where = ["j.status = 'open'"];
   const params = {};
   if (sector) { where.push('j.sector = @sector'); params.sector = sector; }
+  if (quickOnly) where.push('j.quick IS NOT NULL');
   if (trade) { where.push('j.trade = @trade'); params.trade = trade; }
   if (region) { where.push('j.region = @region'); params.region = region; }
 
   const jobs = db
     .prepare(`
-      SELECT j.id, j.sector, j.title, j.trade, j.suburb, j.region, j.budget, j.timing, j.description, j.created_at,
+      SELECT j.id, j.sector, j.title, j.trade, j.suburb, j.region, j.budget, j.timing, j.quick, j.description, j.created_at,
         (SELECT COUNT(*) FROM quotes WHERE job_id = j.id AND status != 'withdrawn') AS quote_count,
         (SELECT COUNT(*) FROM job_photos WHERE job_id = j.id) AS photo_count
       FROM jobs j WHERE ${where.join(' AND ')} ORDER BY j.created_at DESC LIMIT 100`)
     .all(params);
 
   // Filtered views are near-duplicates of the main board, so keep them out of the index.
-  if (trade || region || sector) res.locals.robots = 'noindex, follow';
+  if (trade || region || sector || quickOnly) res.locals.robots = 'noindex, follow';
   res.render('pages/jobs', {
-    title: sector ? `${C.sectorName[sector]} jobs in WA` : 'Open trade jobs in Perth and WA',
+    title: quickOnly ? 'Quick jobs in Perth and WA' : sector ? `${C.sectorName[sector]} jobs in WA` : 'Open trade jobs in Perth and WA',
     description: 'Repair, maintenance and building jobs posted by homeowners, hotels and mining companies across WA. Free for tradies to quote, no lead fees.',
     jobs,
     trade,
     region,
     sector,
+    quickOnly,
   });
 });
 
@@ -155,10 +160,15 @@ router.get('/jobs/new', (req, res) => {
     flash(req, 'info', 'Tradie accounts quote on jobs. Use a separate customer account to post one.');
     return res.redirect('/jobs');
   }
+  // A quick job fills in the trade, title and budget, so posting it takes a minute.
+  const quick = quickBySlug[C.oneOf(quickName, req.query.quick)] || null;
   res.render('pages/job-new', {
-    title: 'Post a job',
+    title: quick ? `Post a quick job: ${quick.name}` : 'Post a job',
     values: {
-      trade: C.oneOf(C.tradeName, req.query.trade),
+      quick: quick ? quick.slug : '',
+      title: quick ? quick.name : '',
+      budget: quick ? 'under-500' : '',
+      trade: quick ? quick.trade : C.oneOf(C.tradeName, req.query.trade),
       sector: C.oneOf(C.sectorName, req.query.sector, 'housing'),
       timing: C.oneOf(C.timingName, req.query.timing),
       region: C.oneOf(C.regionName, req.query.region),
@@ -199,6 +209,7 @@ router.post(
       requirements: String(b[`requirements_${C.oneOf(C.sectorName, b.sector)}`] || '').trim().slice(0, 2000) || null,
       budget: C.oneOf(C.budgetName, b.budget),
       timing: C.oneOf(C.timingName, b.timing),
+      quick: C.oneOf(quickName, b.quick) || null,
     };
 
     let error = null;
