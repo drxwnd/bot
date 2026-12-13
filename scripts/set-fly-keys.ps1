@@ -4,8 +4,9 @@
 
 $fly = "$HOME\.fly\bin\flyctl.exe"
 $keys = [ordered]@{
-  STRIPE_SECRET_KEY     = 'Stripe secret key (Developers > API keys, starts sk_test_)'
-  STRIPE_WEBHOOK_SECRET = 'Stripe webhook signing secret (starts whsec_)'
+  STRIPE_SECRET_KEY     = 'Stripe secret key (Developers > API keys, starts sk_live_ for real payments)'
+  STRIPE_WEBHOOK_SECRET = 'Stripe webhook signing secret, "Your account" endpoint (starts whsec_)'
+  STRIPE_CONNECT_WEBHOOK_SECRET = 'Stripe webhook signing secret, "Connected accounts" endpoint (starts whsec_)'
   RESEND_API_KEY        = 'Resend API key (starts re_)'
 }
 

@@ -16,6 +16,8 @@ const config = {
 
   stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+  // Stripe signs "connected account" events (tradies' payout accounts) with a second endpoint's secret.
+  stripeConnectWebhookSecret: process.env.STRIPE_CONNECT_WEBHOOK_SECRET || '',
 
   // Smallest fee taken on a job, in cents. Card and payout costs are partly fixed per job, so a
   // pure percentage loses money on small jobs. 0 turns it off.

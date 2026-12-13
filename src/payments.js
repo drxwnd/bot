@@ -479,8 +479,18 @@ function refundedInStripe(charge) {
   }
 }
 
+// Events come from two Stripe endpoints (our account, and tradies' connected accounts), each with its own secret.
 function constructWebhookEvent(rawBody, signature) {
-  return stripe.webhooks.constructEvent(rawBody, signature, config.stripeWebhookSecret);
+  const secrets = [config.stripeWebhookSecret, config.stripeConnectWebhookSecret].filter(Boolean);
+  let lastError;
+  for (const secret of secrets) {
+    try {
+      return stripe.webhooks.constructEvent(rawBody, signature, secret);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
 }
 
 module.exports = {
