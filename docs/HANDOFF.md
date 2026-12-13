@@ -53,12 +53,15 @@ Tradebench is a Perth/WA marketplace for repair, maintenance and building jobs: 
 - Security tightening (c77465c): logout revokes the session, checkout de-dup lock, full auto-refunds, upload caps, stricter headers, Dependabot.
 - Email verification, Verified badges, two-step login with backup codes (7279e75).
 
-## Open work, in order
+## Open work, in order (updated 13 Dec 2026)
 
-1. **Fix the 5 confirmed findings** in `docs/SECURITY_AUDIT.md` (C1–C5), with tests, then deploy.
-2. **Check the 36 unreviewed findings** (U1–U36): for each, trace the code or reproduce it locally and decide real or not; fix the real ones. Several touch money (U5, U6, U21–U24) and should come first.
-3. **Growth plan P0 product fixes** (`docs/GROWTH_PLAN.md` section 10): hold back checkout until Stripe is live, source tracking, claims/copy fixes (e.g. "pay only when it's done", "mine sites" in the title, the 2% fee wording on the terms page given the card-surcharge ban), the email-confirmation step in the tradie checklist, empty states, live "You'll receive $X" on quotes. Some of these are business decisions (fee refunds, quote caps of $7,499 on homes): confirm with the owner first.
-4. **Owner-only steps** (accounts, money, legal): turn on two-step for the admin account; confirm the admin email; two-step on GitHub, Fly, GoDaddy (and Domain Lock), Stripe, Resend, ImprovMX, Google; ABN; legal and accountant questions; live Stripe account; backups copied off the Fly machine.
+Done and live: the 5 confirmed audit findings (C1–C5); money findings U5, U6 (approval), U21, U23, U24; quick jobs; decluttered homepage; production money rules (payout hold 3 days, 7 for a tradie's first 3 jobs; full refunds incl. the 2% fee for no-shows; quotes from $80; home jobs capped at $7,499, other work at $19,999 via MAX_QUOTE_DOLLARS); checkout hidden from customers until Stripe has live keys (TEST_PAYERS lets named emails test-pay); live "You'll receive $X" on quotes; risky copy fixed; source tracking (utm/ref + "How did you hear about us?", admin table); error emails to admin; GitHub Actions uptime check every 30 min (`.github/workflows/uptime.yml`).
+
+1. **Owner-only, blocks real money:** ABN and who legally owns the business; a live Stripe account in Tradebench's name with Connect (then set the live keys with `scripts/set-fly-keys.ps1` and create a live webhook); lawyer review of the terms (held money, release/dispute policy, the 2% fee wording); accountant's written answer on GST (fees or whole job value); insurance quote or written view; two-step login on GitHub, Fly, GoDaddy (+ Domain Lock), Stripe, Resend, ImprovMX, Google, and on the site's admin account.
+2. **Backups off the Fly machine** and one test restore (needs a storage bucket, e.g. Tigris via `fly storage create`, which costs a little: owner to OK).
+3. **The remaining unreviewed audit findings** in `docs/SECURITY_AUDIT.md` (U1–U36 minus those marked fixed), money and access first. U22 is partly handled by the $80 minimum.
+4. **Soft launch:** one real job from family or a neighbour, paid and released with real money end to end, before any marketing.
+5. Growth plan P1 items (`docs/GROWTH_PLAN.md` section 10): funnel timestamps, founding tradie fee override, rebook at 2%, variations, lifecycle emails.
 
 ## How the owner likes to work
 
