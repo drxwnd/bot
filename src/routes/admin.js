@@ -19,6 +19,17 @@ router.use((req, res, next) => {
 });
 
 const q = {
+  // Where sign-ups and jobs came from in the last 30 days (src/source.js).
+  sources: db.prepare(`
+    SELECT COALESCE(source, 'not recorded') AS source,
+      SUM(kind = 'signup') AS signups, SUM(kind = 'job') AS jobs
+    FROM (
+      SELECT source, 'signup' AS kind FROM users WHERE created_at > datetime('now', '-30 days') AND role != 'admin'
+      UNION ALL SELECT source, 'job' FROM jobs WHERE created_at > datetime('now', '-30 days')
+    ) GROUP BY 1 ORDER BY signups + jobs DESC LIMIT 30`),
+  heard: db.prepare(`
+    SELECT COALESCE(heard_from, 'not asked') AS heard, COUNT(*) AS n FROM users
+    WHERE created_at > datetime('now', '-30 days') AND role != 'admin' GROUP BY 1 ORDER BY n DESC`),
   emailVerified: db.prepare('SELECT 1 FROM users WHERE id = ? AND email_verified_at IS NOT NULL'),
   tradies: db.prepare(`
     SELECT u.id, u.name, u.email, u.phone, u.created_at, u.email_verified_at, p.*
@@ -124,8 +135,12 @@ router.get('/', (req, res) => {
     totals: q.totals.get(),
     health: q.health.get(),
     emails: q.emails.all(),
+    sources: q.sources.all(),
+    heard: q.heard.all(),
     setup: [
-      ['Card payments', config.stripeSecretKey ? (config.stripeSecretKey.startsWith('sk_live_') ? 'Live' : 'Test mode, no real money') : 'Not set up (simulated)', config.stripeSecretKey.startsWith('sk_live_')],
+      ['Card payments', config.stripeSecretKey ? (config.stripeSecretKey.startsWith('sk_live_') ? 'Live' : `Test mode, no real money. Checkout is hidden from customers${config.testPayers.length ? ` except ${config.testPayers.join(', ')}` : ''}`) : 'Not set up (simulated)', config.stripeSecretKey.startsWith('sk_live_')],
+      ['Payout hold', `${config.releaseHoldDays} days after payment, ${Math.max(config.releaseHoldDays, config.newTradieHoldDays)} for a tradie's first ${config.newTradieJobs} jobs`, true],
+      ['Quotes', `From ${config.minQuoteCents / 100}. Jobs at a home up to ${config.maxQuoteFor('housing') / 100 || 'any'}, other work up to ${config.maxQuoteFor('hotels') / 100 || 'any'}`, true],
       ['Stripe webhook', config.stripeWebhookSecret ? 'Set' : 'Not set', Boolean(config.stripeWebhookSecret)],
       ['Email', config.resendApiKey ? 'Resend' : config.postmarkToken ? 'Postmark' : 'Not set up, emails are only logged below', config.emailEnabled],
       ['Tradie fee', `${config.feePercent}%${config.minFeeCents ? `, minimum $${config.minFeeCents / 100}` : ', no minimum'}`, true],
@@ -191,7 +206,9 @@ router.post('/payments/:id/:action', async (req, res, next) => {
   }
   try {
     if (req.params.action === 'release') await payments.release(payment, q.tradieForPayment.get(payment.id));
-    else await payments.refund(payment);
+    // A no-show, or a job cancelled before work started, gets everything back including the secure
+    // payment fee. Quote-only is for a part-done job where the fee stays.
+    else await payments.refund(payment, { full: req.body.full === '1' });
     flash(req, 'success', `Payment ${req.params.action === 'release' ? 'released' : 'refunded'}.`);
   } catch (err) {
     flash(req, 'error', err.message);

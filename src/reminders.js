@@ -29,7 +29,7 @@ const q = {
   held: db.prepare(`
     SELECT p.*, j.title, j.customer_id, q.tradie_id FROM payments p
     JOIN jobs j ON j.id = p.job_id JOIN quotes q ON q.id = p.quote_id
-    WHERE p.status = 'held' AND p.paid_at <= datetime('now', ?)`),
+    WHERE p.status = 'held' AND p.release_requested_at IS NULL AND p.paid_at <= datetime('now', ?)`),
   noQuotes: db.prepare(`
     SELECT j.* FROM jobs j
     WHERE j.status = 'open' AND j.created_at > datetime('now', '-30 days')
@@ -131,6 +131,8 @@ function run() {
 }
 
 function safeRun() {
+  // Sign-offs whose hold after payment has ended get paid out.
+  require('./payments').releaseDue().then((n) => n && console.log(`Released ${n} held payment(s)`)).catch((err) => console.error('Releasing held payments failed:', err));
   try {
     const n = run();
     if (n) console.log(`Reminders: sent ${n}`);

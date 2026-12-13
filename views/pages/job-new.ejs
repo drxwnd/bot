@@ -92,7 +92,7 @@
             <option value="">Choose one</option>
             <% BUDGETS.filter(b => !(maxQuoteCents && b.slug === 'over-50k')).forEach(b => { %><option value="<%= b.slug %>" <%= values.budget === b.slug ? 'selected' : '' %>><%= b.name %></option><% }) %>
           </select>
-          <% if (maxQuoteCents) { %><span class="hint">We take jobs up to <%= money(maxQuoteCents) %> for now.</span><% } %>
+          <% if (maxQuoteFor('housing') || maxQuoteFor('hotels')) { %><span class="hint">For now we take jobs at a home up to <%= money(maxQuoteFor('housing')) %><% if (maxQuoteFor('hotels') && maxQuoteFor('hotels') !== maxQuoteFor('housing')) { %>, and other work up to <%= money(maxQuoteFor('hotels')) %><% } %>.</span><% } %>
         </div>
         <div class="field">
           <label for="timing">When</label>
@@ -139,6 +139,7 @@
           </label>
           <input id="company" name="company" type="text" autocomplete="organization" maxlength="100" value="<%= newUser.company || '' %>">
         </div>
+        <%- include('../partials/heard-from', { selected: newUser.heard_from }) %>
         <p class="small muted">By posting, you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>
         <button class="btn accent big">Post job and create account</button>
       <% } else { %>

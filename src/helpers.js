@@ -115,6 +115,11 @@ function oneLine(value, max) {
   return String(value ?? '').replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+// A day in Perth time, e.g. "Tue 16 Dec", for payout dates and the like.
+function perthDate(date) {
+  return new Date(date).toLocaleDateString('en-AU', { timeZone: 'Australia/Perth', weekday: 'short', day: 'numeric', month: 'short' });
+}
+
 const STATUS_LABEL = {
   open: 'Taking quotes',
   awarded: 'Quote accepted',
@@ -137,6 +142,7 @@ module.exports = {
   feeLabel,
   ago,
   shortDate,
+  perthDate,
   formatAbn,
   validAbn,
   list,
@@ -145,5 +151,5 @@ module.exports = {
   oneLine,
   STATUS_LABEL,
   quoteVersion,
-  locals: { quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, ago, shortDate, formatAbn, STATUS_LABEL, ...C },
+  locals: { quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, ago, shortDate, perthDate, formatAbn, STATUS_LABEL, ...C },
 };

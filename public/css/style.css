@@ -4026,3 +4026,10 @@ aside .row {
   border-color: #fff;
   color: var(--ink);
 }
+
+.payout-preview {
+  display: block;
+  margin-top: 6px;
+  font-weight: 600;
+  color: var(--ok);
+}

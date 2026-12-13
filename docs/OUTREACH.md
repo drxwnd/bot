@@ -6,7 +6,7 @@ Use these as a starting point and say them in your own words. Print flyers from 
 
 **In person or on the phone**
 
-> "G'day, it's [name], [dad]'s son. I've started a site called Tradebench for jobs around Perth: homes, hotels and some mine site work. The difference is you don't pay for leads. Customers post a job, you quote if you want it, and the customer pays up front before you start. We hold the money and release it to you when they sign off. We take 4% of the job and that's it. Can I sign you up now? It takes about 10 minutes and I just need your ABN, licence number and insurance details."
+> "G'day, it's [name], [dad's name]'s [son/daughter]. I've started a site called Tradebench for jobs around Perth, from quick jobs like oven swaps to bigger repairs. The difference is you don't pay for leads. Customers post a job, you quote if you want it, and the customer pays up front before you start. We hold the money and release it to you when they sign off. We take 4% of the job and that's it. Can I sign you up now? It takes about 10 minutes and I just need your ABN, licence number and insurance details."
 
 **Text to follow up**
 
@@ -15,7 +15,7 @@ Use these as a starting point and say them in your own words. Print flyers from 
 **If they say...**
 - **"I've got enough work."** "No worries. It's handy for the quiet weeks, and jobs only come to you if they match your trade and area. There's nothing to pay unless you win one."
 - **"4% is too much."** "On a $1,500 job that's $60. With lead sites you pay for every lead, whether you win the job or not. And you never chase an invoice, because the money's there before you start."
-- **"I don't like paying platforms."** "Fair enough. The main thing you get is guaranteed payment. If a customer won't pay, that's your problem now. Here, they've paid before you turn up."
+- **"I don't like paying platforms."** "Fair enough. The main thing you get is the money's already held before you start. If a customer won't pay, that's your problem now. Here, they've paid before you turn up."
 
 ## Property managers
 
@@ -33,7 +33,7 @@ Ring agencies near where your tradies are. Ask for whoever handles maintenance.
 >
 > - Free to post. Quotes from local tradies whose ABN, licence and insurance we've checked.
 > - Your payment is held until you sign the job off.
-> - Logins for your team, and every job, quote and invoice kept per property.
+> - Logins for your team to post and manage jobs.
 >
 > If nobody's quoted within 48 hours, reply to this email and I'll sort it out myself.
 >

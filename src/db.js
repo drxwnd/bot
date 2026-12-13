@@ -120,6 +120,14 @@ addColumn('jobs', 'awarded_at', 'TEXT');
 addColumn('jobs', 'alerted', 'INTEGER');
 // Quick jobs (src/quickjobs.js): the kind of small job this is, or null for an ordinary job.
 addColumn('jobs', 'quick', 'TEXT');
+// When the customer signed the job off and asked for the payment to go to the tradie. The payout
+// itself waits until the hold after payment is over (config.releaseHoldDays).
+addColumn('payments', 'release_requested_at', 'TEXT');
+// Where people came from (src/source.js): the first visit's campaign or referring site, and the answer
+// to "How did you hear about us?".
+addColumn('users', 'source', 'TEXT');
+addColumn('users', 'heard_from', 'TEXT');
+addColumn('jobs', 'source', 'TEXT');
 addColumn('tradie_profiles', 'sectors', "TEXT NOT NULL DEFAULT 'housing'");
 addColumn('tradie_profiles', 'tickets', 'TEXT');
 

@@ -11,6 +11,7 @@ const { loadSession, verifyCsrf } = require('./src/middleware');
 const seo = require('./src/seo');
 const { TRADE_INFO, REGION_INFO } = require('./src/seo-content');
 const { QUICK_JOBS, quickBySlug, quickName, FEATURED: QUICK_FEATURED } = require('./src/quickjobs');
+const { HEARD, heardName } = require('./src/source');
 const { PHOTOS } = require('./src/photos');
 const db = require('./src/db');
 const mailer = require('./src/mailer');
@@ -30,12 +31,20 @@ Object.assign(app.locals, locals, {
   quickBySlug,
   quickName,
   QUICK_FEATURED,
+  HEARD,
+  heardName,
   REGION_INFO,
   PHOTOS,
   plausibleDomain: config.plausibleDomain,
   businessAbn: config.businessAbn ? formatAbn(config.businessAbn) : '',
   legalName: config.legalName,
   maxQuoteCents: config.maxQuoteCents,
+  maxQuoteFor: config.maxQuoteFor,
+  minQuoteCents: config.minQuoteCents,
+  minFeeCents: config.minFeeCents,
+  releaseHoldDays: config.releaseHoldDays,
+  newTradieHoldDays: Math.max(config.releaseHoldDays, config.newTradieHoldDays),
+  newTradieJobs: config.newTradieJobs,
   thumb: uploads.thumb,
   jsonForScript: seo.jsonForScript,
 });
@@ -102,6 +111,7 @@ app.use(
   }),
 );
 app.use(loadSession);
+app.use(require('./src/source').capture);
 app.use(seo.seoDefaults);
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: config.isProd ? '7d' : 0 }));
@@ -139,8 +149,25 @@ app.use((req, res) => {
   });
 });
 
+// Errors are emailed to the admin, at most one email every 15 minutes (with a count of any others), so
+// a broken page gets noticed before customers complain, without flooding the inbox.
+const errorAlerts = { last: 0, missed: 0 };
+function alertError(err, req) {
+  if (!config.isProd) return;
+  const now = Date.now();
+  if (now - errorAlerts.last < 15 * 60 * 1000) {
+    errorAlerts.missed += 1;
+    return;
+  }
+  const extra = errorAlerts.missed ? ` (plus ${errorAlerts.missed} other error${errorAlerts.missed === 1 ? '' : 's'} since the last email)` : '';
+  errorAlerts.last = now;
+  errorAlerts.missed = 0;
+  require('./src/notify').adminAlert(`The site hit an error on ${req.method} ${req.path}${extra}: ${String(err && err.message).slice(0, 300)}. Check the logs with: fly logs --app trade-bench`);
+}
+
 app.use((err, req, res, next) => {
   console.error(err);
+  alertError(err, req);
   if (res.headersSent) return next(err);
   res.locals.robots = 'noindex, nofollow';
   res.status(500).render('pages/error', {

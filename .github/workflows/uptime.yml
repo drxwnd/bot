@@ -1,0 +1,28 @@
+# Checks every 30 minutes that the live site answers. If it doesn't (three tries, a minute apart),
+# the run fails and GitHub emails the repo owner, so you hear about an outage before customers do.
+# Every 30 minutes keeps it inside the free 2,000 Actions minutes a month for a private repo.
+# GitHub may run scheduled checks a few minutes late, and pauses them after 60 days with no commits to
+# the repo: a push restarts them.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: trade-bench.com answers
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 20 https://trade-bench.com/healthz; then exit 0; fi
+            echo "Try $i failed"
+            sleep 60
+          done
+          echo "::error::https://trade-bench.com/healthz didn't answer after 3 tries"
+          exit 1

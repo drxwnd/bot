@@ -8,6 +8,7 @@ const { limit, ipKey } = require('../ratelimit');
 const notify = require('../notify');
 const { unsubscribeToken } = require('../emails');
 const accounts = require('../accounts');
+const source = require('../source');
 const twostep = require('../twostep');
 const verification = require('../verification');
 
@@ -202,6 +203,7 @@ router.post('/signup', signupLimit, async (req, res, next) => {
   // the admin account by signing up with that address first.
   const role = !config.isProd && config.adminEmail && values.email === config.adminEmail ? 'admin' : as;
   let userId;
+  values.source = source.label(req);
   try {
     userId = accounts.insert(values, await accounts.hash(password), role);
   } catch (err) {

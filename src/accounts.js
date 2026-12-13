@@ -6,10 +6,11 @@ const bcrypt = require('bcryptjs');
 const db = require('./db');
 const { oneLine, hasContactDetails } = require('./helpers');
 const { logOutEverywhere } = require('./middleware');
+const source = require('./source');
 
 const q = {
   byEmail: db.prepare('SELECT id FROM users WHERE email = ?'),
-  insert: db.prepare('INSERT INTO users (email, password_hash, name, phone, role, company) VALUES (?, ?, ?, ?, ?, ?)'),
+  insert: db.prepare('INSERT INTO users (email, password_hash, name, phone, role, company, source, heard_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
   team: db.prepare("SELECT * FROM team_members WHERE account_id = ? AND status != 'removed'"),
   removeMember: db.prepare("UPDATE team_members SET status = 'removed', token = NULL, user_id = NULL WHERE id = ?"),
   disableLogin: db.prepare("UPDATE users SET password_hash = '!' WHERE id = ?"),
@@ -24,6 +25,7 @@ function read(body) {
     email: String(body.email || '').trim().toLowerCase().slice(0, 200),
     phone: oneLine(body.phone, 30),
     company: oneLine(body.company, 100),
+    heard_from: source.heardFrom(body.heard_from),
   };
 }
 
@@ -46,7 +48,7 @@ const hash = (password) => bcrypt.hash(password, 11);
 // Throws if the email was taken in the meantime (see isTaken).
 function insert(values, passwordHash, role) {
   const company = role === 'tradie' ? null : values.company || null;
-  return Number(q.insert.run(values.email, passwordHash, values.name, values.phone || null, role, company).lastInsertRowid);
+  return Number(q.insert.run(values.email, passwordHash, values.name, values.phone || null, role, company, values.source || null, values.heard_from || null).lastInsertRowid);
 }
 
 // Two sign-ups with the same email at the same moment: the second insert hits the unique index.

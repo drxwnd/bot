@@ -1,0 +1,7 @@
+<div class="field">
+  <label for="heard_from">How did you hear about us?</label>
+  <select id="heard_from" name="heard_from" required>
+    <option value="">Choose one</option>
+    <% HEARD.forEach(h => { %><option value="<%= h.slug %>" <%= selected === h.slug ? 'selected' : '' %>><%= h.name %></option><% }) %>
+  </select>
+</div>

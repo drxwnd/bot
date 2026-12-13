@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const config = require('./config');
 const C = require('./constants');
-const { money, formatAbn, customerFeeFor } = require('./helpers');
+const { money, formatAbn, customerFeeFor, perthDate } = require('./helpers');
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -196,6 +196,17 @@ const T = {
         `The customer signed off "${job.title}". We've sent your payout to Stripe, and it usually lands in your bank within 2 business days.`,
         { rows: [['Quote', money(payment.amount_cents)], ['Our fee', `−${money(payment.fee_cents)}`], ['Paid out', money(payout)]], total: true },
         'Good reviews win more work. If they leave one, it shows on your profile straight away.',
+      ],
+      button: { label: 'View the job', href: url(`/jobs/${job.id}`) },
+    }),
+
+  releaseScheduled: (tradie, job, payment, payout, due) =>
+    layout({
+      subject: `Signed off: ${money(payout)} goes to you on ${perthDate(due)}`,
+      heading: 'The customer signed off the job',
+      lines: [
+        `"${job.title}" is signed off. We hold every payment for a few days after it's made, to protect you and the customer from card fraud, so your payout goes to Stripe on ${perthDate(due)}. It usually lands in your bank within 2 business days after that.`,
+        { rows: [['Quote', money(payment.amount_cents)], ['Our fee', `−${money(payment.fee_cents)}`], ['Coming to you', money(payout)]], total: true },
       ],
       button: { label: 'View the job', href: url(`/jobs/${job.id}`) },
     }),

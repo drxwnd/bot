@@ -35,6 +35,7 @@
         <span class="hint">For hotels, property managers and mining companies. Leave blank if it's your own home.</span>
       </div>
     <% } %>
+    <%- include('../partials/heard-from', { selected: values.heard_from }) %>
     <div class="field">
       <label for="phone">Mobile <% if (as !== 'tradie') { %><span class="hint" style="display:inline">(optional)</span><% } %></label>
       <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="04xx xxx xxx" value="<%= values.phone || '' %>" <%= as === 'tradie' ? 'required' : '' %>>

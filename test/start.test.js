@@ -204,3 +204,20 @@ test('quick jobs: pick one, the form is filled in, and it shows on the board wit
   assert.match((await browser().get('/quick-jobs')).text, /1 open now/);
   assert.match((await browser().get('/sitemap.xml')).text, /\/quick-jobs/);
 });
+
+test('where people came from is saved with their account and job', async () => {
+  const b = browser();
+  await b.get('/quick-jobs?utm_source=flyer&utm_campaign=morley-dec');
+  // Later pages don't overwrite the first visit's source.
+  await b.get('/jobs/new?quick=tap-swap&utm_source=other');
+  const res = await b.form('/jobs', {
+    quick: 'tap-swap', sector: 'housing', title: 'Tap or mixer swap', trade: 'plumbing', address: '1 Test St, Bayswater WA 6053',
+    description: 'Kitchen mixer drips and the handle is loose. New mixer is here ready to go in.', budget: 'under-500', timing: 'urgent',
+    name: 'Fran', email: 'fran@test.local', password: 'longpassword', heard_from: 'friend',
+  });
+  assert.strictEqual(res.status, 302);
+  const fran = db.prepare("SELECT * FROM users WHERE email = 'fran@test.local'").get();
+  assert.strictEqual(fran.source, 'flyer / morley-dec');
+  assert.strictEqual(fran.heard_from, 'friend');
+  assert.strictEqual(db.prepare('SELECT source FROM jobs WHERE customer_id = ?').get(fran.id).source, 'flyer / morley-dec');
+});

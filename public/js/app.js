@@ -152,3 +152,23 @@ document.querySelectorAll('input[type=file][data-preview]').forEach(function (in
     if (label) label.classList.toggle('has-files', input.files.length > 0);
   });
 });
+
+// Quote form: show the tradie what they'll actually receive as they type, using the same fee rule as
+// the server (helpers.feeFor): the percentage, at least the minimum, never more than half the job.
+(function () {
+  var input = document.querySelector('[data-payout]');
+  var out = document.getElementById('payout-preview');
+  if (!input || !out) return;
+  var pct = Number(input.getAttribute('data-fee-percent')) || 0;
+  var min = Number(input.getAttribute('data-fee-min')) || 0;
+  var aud = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
+  function show() {
+    var cleaned = input.value.replace(/[$,\s]/g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) { out.textContent = ''; return; }
+    var cents = Math.round(parseFloat(cleaned) * 100);
+    var fee = Math.min(Math.max(Math.round((cents * pct) / 100), min), Math.floor(cents / 2));
+    out.textContent = 'You\u2019ll receive ' + aud.format((cents - fee) / 100) + ' (our fee ' + aud.format(fee / 100) + ')';
+  }
+  input.addEventListener('input', show);
+  show();
+})();

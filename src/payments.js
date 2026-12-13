@@ -1,7 +1,10 @@
 // Money flow ("separate charges and transfers"):
 //   1. Customer pays the accepted quote by card. Funds land in the platform's Stripe balance (status: held).
 //   2. Customer confirms the job is done. We transfer the quote amount minus our fee to the tradie's
-//      connected Stripe account (status: released). The fee stays with the platform.
+//      connected Stripe account (status: released). The fee stays with the platform. A payment is held
+//      for a few days after it's made (longer for a tradie's first jobs) before it can go out, to
+//      protect against stolen cards: a sign-off before then is recorded, and the payout goes out
+//      automatically when the hold ends (releaseDue, run hourly).
 //   3. If something goes wrong before release, an admin can refund the customer. Only the quote
 //      amount goes back: the secure payment fee (customer_fee_cents) is kept, since the card costs
 //      it covers have already been paid.
@@ -41,6 +44,15 @@ const q = {
   jobPaid: db.prepare(`UPDATE jobs SET status = 'paid' WHERE id = ? AND status = 'awarded'`),
   jobCompleted: db.prepare(`UPDATE jobs SET status = 'completed' WHERE id = ? AND status = 'paid'`),
   jobCancelled: db.prepare(`UPDATE jobs SET status = 'cancelled' WHERE id = ?`),
+  // Paid jobs a tradie has already been paid out for, to tell a new tradie from an established one.
+  releasedFor: db.prepare(`
+    SELECT COUNT(*) AS n FROM payments p JOIN quotes qt ON qt.id = p.quote_id WHERE qt.tradie_id = ? AND p.status = 'released'`),
+  tradieFor: db.prepare('SELECT qt.tradie_id FROM payments p JOIN quotes qt ON qt.id = p.quote_id WHERE p.id = ?'),
+  requestRelease: db.prepare(`
+    UPDATE payments SET release_requested_at = datetime('now') WHERE id = ? AND status = 'held' AND release_requested_at IS NULL`),
+  waitingRelease: db.prepare(`SELECT * FROM payments WHERE status = 'held' AND release_requested_at IS NOT NULL`),
+  profile: db.prepare('SELECT * FROM tradie_profiles WHERE user_id = ?'),
+  blockedOnce: db.prepare("INSERT OR IGNORE INTO reminders_sent (kind, ref_id) VALUES ('release_blocked', ?)"),
   setStripeAccount: db.prepare('UPDATE tradie_profiles SET stripe_account_id = ? WHERE user_id = ?'),
   setPayouts: db.prepare('UPDATE tradie_profiles SET payouts_enabled = ? WHERE user_id = ?'),
 };
@@ -279,8 +291,61 @@ async function refundedSoFar(payment) {
 function finishRelease(payment, transferId) {
   if (q.markReleased.run(transferId, payment.id).changes) {
     q.jobCompleted.run(payment.job_id);
-    notify.paymentReleased(payment.job_id);
+    // A sign-off that waited out the hold already asked the customer for a review.
+    notify.paymentReleased(payment.job_id, { askForReview: !payment.release_requested_at });
   }
+}
+
+// ---- The hold after payment ----
+
+function holdDays(payment) {
+  const tradieId = q.tradieFor.get(payment.id).tradie_id;
+  const established = q.releasedFor.get(tradieId).n >= config.newTradieJobs;
+  return established ? config.releaseHoldDays : Math.max(config.releaseHoldDays, config.newTradieHoldDays);
+}
+
+// When this payment can go out to the tradie (a Date).
+function releaseDueAt(payment) {
+  const paid = new Date(`${String(payment.paid_at).replace(' ', 'T')}Z`);
+  return new Date(paid.getTime() + holdDays(payment) * 24 * 60 * 60 * 1000);
+}
+
+// The customer has signed off but the hold isn't over: record it. The job counts as signed off (so they
+// can review it) and the payout goes out when the hold ends. Returns the due date, or null if there
+// was nothing to record.
+function requestRelease(payment) {
+  if (!q.requestRelease.run(payment.id).changes) return null;
+  q.jobCompleted.run(payment.job_id);
+  const due = releaseDueAt(payment);
+  notify.releaseRequested(payment.job_id, due);
+  return due;
+}
+
+// Hourly: pay out sign-offs whose hold has ended. Anything that stops one (a dispute, the tradie's
+// payouts or approval, a Stripe error) is told to the admin once; the payment stays held.
+async function releaseDue(now = new Date()) {
+  let released = 0;
+  for (const payment of q.waitingRelease.all()) {
+    if (releaseDueAt(payment) > now || payment.disputed) continue;
+    const tradieId = q.tradieFor.get(payment.id).tradie_id;
+    const profile = q.profile.get(tradieId);
+    let problem = null;
+    if (!profile || profile.status === 'rejected') problem = 'the tradie is no longer approved';
+    else if (!profile.stripe_account_id || !profile.payouts_enabled) problem = "the tradie hasn't finished setting up payouts";
+    if (!problem) {
+      try {
+        await release(payment, profile);
+        released += 1;
+        continue;
+      } catch (err) {
+        problem = err.message;
+      }
+    }
+    if (q.blockedOnce.run(payment.id).changes) {
+      notify.adminAlert(`Payment ${payment.id} (job ${payment.job_id}) was signed off by the customer and its hold is over, but it can't be paid out: ${problem}. It's still held. It'll go out automatically once that's sorted, or release or refund it from /admin.`);
+    }
+  }
+  return released;
 }
 
 function finishRefund(payment, amount) {
@@ -435,6 +500,9 @@ module.exports = {
   confirmCheckoutSession,
   release,
   refund,
+  releaseDueAt,
+  requestRelease,
+  releaseDue,
   constructWebhookEvent,
   expireCheckout,
   disputeOpened,

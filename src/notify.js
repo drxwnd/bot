@@ -108,13 +108,24 @@ function paymentHeld(jobId) {
   send(customer, 'payment_receipt', E.paymentReceipt(customer, job, payment, business));
 }
 
-function paymentReleased(jobId) {
+function paymentReleased(jobId, { askForReview = true } = {}) {
   const job = q.job.get(jobId);
   const payment = q.payment.get(jobId);
   const quote = q.quote.get(payment.quote_id);
   const tradie = q.user.get(quote.tradie_id);
   const customer = q.user.get(job.customer_id);
   send(tradie, 'released', E.releasedToTradie(tradie, job, payment, payment.amount_cents - payment.fee_cents));
+  if (askForReview) send(customer, 'review_request', E.reviewRequest(customer, job, businessOf(tradie.id)));
+}
+
+// The customer signed the job off during the hold after payment: the payout goes out on `due`.
+function releaseRequested(jobId, due) {
+  const job = q.job.get(jobId);
+  const payment = q.payment.get(jobId);
+  const quote = q.quote.get(payment.quote_id);
+  const tradie = q.user.get(quote.tradie_id);
+  const customer = q.user.get(job.customer_id);
+  send(tradie, 'release_requested', E.releaseScheduled(tradie, job, payment, payment.amount_cents - payment.fee_cents, due));
   send(customer, 'review_request', E.reviewRequest(customer, job, businessOf(tradie.id)));
 }
 
@@ -174,7 +185,7 @@ function safe(fn) {
 module.exports = {
   ...Object.fromEntries(
     Object.entries({
-      jobPosted, quoteReceived, jobClosed, reviewReceived, newSignup, quoteAccepted, paymentHeld, paymentReleased, refunded,
+      jobPosted, quoteReceived, jobClosed, reviewReceived, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded,
       tradieReviewed, tradieSubmitted, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert,
     }).map(([k, fn]) => [k, safe(fn)]),
   ),

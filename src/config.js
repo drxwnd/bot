@@ -24,6 +24,24 @@ const config = {
   // builder, a written contract and (for homes) home indemnity insurance. Capping quotes keeps the
   // platform to smaller jobs until you're set up for that. 0 means no cap.
   maxQuoteCents: Math.round(Number(process.env.MAX_QUOTE_DOLLARS || 0) * 100),
+  // Largest quote on a job at a home (houses, units, rentals, short-stays). In WA, home building work
+  // of $7,500 or more needs a written contract with the deposit capped at 6.5%, which paying the whole
+  // price up front into a held payment may not fit. Kept under that until a lawyer says otherwise.
+  // 0 means only maxQuoteCents applies.
+  homeMaxQuoteCents: Math.round(Number(process.env.HOME_MAX_QUOTE_DOLLARS ?? 7499) * 100),
+  // Smallest quote, in cents. Below this the minimum fee is a big share of the job, and a token quote
+  // could be used just to get a customer's contact details.
+  minQuoteCents: Math.round(Number(process.env.MIN_QUOTE_DOLLARS || 80) * 100),
+  // How long a payment is held after the customer pays before it can go out to the tradie, even once
+  // the customer has signed the job off. Protects against stolen cards and chargebacks, which the
+  // platform pays for. A tradie's first few paid jobs wait longer. Off locally unless set.
+  releaseHoldDays: Number(process.env.RELEASE_HOLD_DAYS ?? (process.env.NODE_ENV === 'production' ? 3 : 0)),
+  newTradieHoldDays: Number(process.env.NEW_TRADIE_HOLD_DAYS ?? (process.env.NODE_ENV === 'production' ? 7 : 0)),
+  newTradieJobs: Number(process.env.NEW_TRADIE_JOBS || 3),
+  // While Stripe is still on test keys, only these people (comma-separated emails) can pay on the
+  // live site, so a real customer never meets a test checkout. Everyone else is told payments switch
+  // on shortly.
+  testPayers: String(process.env.TEST_PAYERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Optional fee added on top for the customer at checkout ("secure payment fee"). 0 turns it off.
   customerFeePercent: Number(process.env.CUSTOMER_FEE_PERCENT || 0),
 
@@ -63,6 +81,11 @@ for (const [name, value, max] of [
   ['CUSTOMER_FEE_PERCENT', config.customerFeePercent, 10],
   ['MIN_FEE_DOLLARS', config.minFeeCents / 100, 500],
   ['MAX_QUOTE_DOLLARS', config.maxQuoteCents / 100, 10_000_000],
+  ['HOME_MAX_QUOTE_DOLLARS', config.homeMaxQuoteCents / 100, 10_000_000],
+  ['MIN_QUOTE_DOLLARS', config.minQuoteCents / 100, 10_000],
+  ['RELEASE_HOLD_DAYS', config.releaseHoldDays, 60],
+  ['NEW_TRADIE_HOLD_DAYS', config.newTradieHoldDays, 60],
+  ['NEW_TRADIE_JOBS', config.newTradieJobs, 100],
 ]) {
   if (!Number.isFinite(value) || value < 0 || value > max) {
     throw new Error(`${name} must be a number between 0 and ${max} (it's set to "${value}")`);
@@ -74,6 +97,15 @@ if (config.indexNowKey && !/^[A-Za-z0-9-]{8,128}$/.test(config.indexNowKey)) {
 }
 
 config.paymentsEnabled = Boolean(config.stripeSecretKey);
+// Real money: live Stripe keys. Locally and in tests (no keys) payments are simulated and count as live.
+config.paymentsLive = config.stripeSecretKey.startsWith('sk_live_') || !config.isProd;
+// The largest quote for a job in this sector (0 = no cap).
+config.maxQuoteFor = (sector) => {
+  const caps = [config.maxQuoteCents, sector === 'housing' ? config.homeMaxQuoteCents : 0].filter((c) => c > 0);
+  return caps.length ? Math.min(...caps) : 0;
+};
+// Whether this customer may pay now (see testPayers).
+config.canPay = (user) => config.paymentsLive || Boolean(user && config.testPayers.includes(String(user.email).toLowerCase()));
 config.emailEnabled = Boolean(config.resendApiKey || config.postmarkToken);
 
 if (config.isProd) {

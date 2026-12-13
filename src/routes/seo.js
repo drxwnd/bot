@@ -158,7 +158,7 @@ router.get('/trades/:trade/:region', (req, res, next) => {
     title: `${info.plural} in ${label}`,
     description: seo.truncate(prices
       ? `${info.plural} in ${label}. ${priceText(prices)}. Post your job free and get quotes from checked local tradies.`
-      : `Get quotes from checked ${info.plural.toLowerCase()} in ${area.places.slice(0, 4).join(', ')} and across ${label}. Post your job free. Pay only when it's done.`),
+      : `Get quotes from checked ${info.plural.toLowerCase()} in ${area.places.slice(0, 4).join(', ')} and across ${label}. Post your job free. Your payment is held until it's done.`),
     trade,
     info,
     prices,

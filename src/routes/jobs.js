@@ -6,11 +6,12 @@ const C = require('../constants');
 const payments = require('../payments');
 const uploads = require('../uploads');
 const notify = require('../notify');
-const { parseDollars, money, hasContactDetails, oneLine, quoteVersion } = require('../helpers');
+const { perthDate, parseDollars, money, hasContactDetails, oneLine, quoteVersion } = require('../helpers');
 const { limit } = require('../ratelimit');
 const accounts = require('../accounts');
 const indexnow = require('../indexnow');
 const { quickBySlug, quickName } = require('../quickjobs');
+const source = require('../source');
 const verification = require('../verification');
 const seo = require('../seo');
 const { locate, errorMessage } = require('../locality');
@@ -29,8 +30,13 @@ function requireJobAction(action, message) {
     res.redirect(`/jobs/${req.params.id}`);
   };
 }
-// Smallest quote we take. Card fees make tiny jobs pointless, and Stripe won't charge under 50c.
-const MIN_QUOTE_CENTS = 2000;
+// The cheapest end of each budget band, to refuse a band that's over the job's quote cap.
+const BUDGET_FLOOR = { 'under-500': 0, '500-2k': 50000, '2k-10k': 200000, '10k-50k': 1000000, 'over-50k': 5000000, unsure: 0 };
+const capMessage = (sector) => sector === 'housing' && config.homeMaxQuoteCents
+  ? `Jobs at a home are limited to ${money(config.maxQuoteFor('housing'))} for now. In WA, home building work over that needs a written contract with a small deposit, which held payment doesn't fit yet.`
+  : `For now we only take jobs up to ${money(config.maxQuoteFor(sector))}. Bigger building jobs need a registered builder and a written contract.`;
+// Customers who tried to pay while payments were switched off, so the admin hears about each job once.
+const toldAdminUnpaid = new Set();
 const MANAGER_ONLY = 'Only a manager or the account owner can do that. Ask them to take a look.';
 // Every job emails the matching tradies, so one account can only post so many a day.
 const JOBS_PER_DAY = 10;
@@ -51,8 +57,8 @@ const q = {
     FROM jobs j JOIN users u ON u.id = j.customer_id WHERE j.id = ?`),
   photos: db.prepare('SELECT filename FROM job_photos WHERE job_id = ?'),
   insertJob: db.prepare(`
-    INSERT INTO jobs (customer_id, sector, title, trade, suburb, postcode, address, region, description, requirements, budget, timing, quick)
-    VALUES (@customer_id, @sector, @title, @trade, @suburb, @postcode, @address, @region, @description, @requirements, @budget, @timing, @quick)`),
+    INSERT INTO jobs (customer_id, sector, title, trade, suburb, postcode, address, region, description, requirements, budget, timing, quick, source)
+    VALUES (@customer_id, @sector, @title, @trade, @suburb, @postcode, @address, @region, @description, @requirements, @budget, @timing, @quick, @source)`),
   insertPhoto: db.prepare('INSERT INTO job_photos (job_id, filename) VALUES (?, ?)'),
   // Open jobs like this one, nearest first, for when this one's been filled.
   related: db.prepare(`
@@ -210,7 +216,9 @@ router.post(
       budget: C.oneOf(C.budgetName, b.budget),
       timing: C.oneOf(C.timingName, b.timing),
       quick: C.oneOf(quickName, b.quick) || null,
+      source: source.label(req),
     };
+    if (newUser) newUser.source = values.source;
 
     let error = null;
     if (!values.sector) error = 'Pick whether this is for a home, a hotel or a mine site.';
@@ -220,7 +228,7 @@ router.post(
     else if (values.description.length < 30) error = 'Describe the job in a bit more detail so tradies can price it properly.';
     else if (!values.address) error = 'Enter the address of the job. Only the suburb is shown publicly.';
     else if (!C.budgetName[values.budget]) error = 'Pick a rough budget.';
-    else if (config.maxQuoteCents && values.budget === 'over-50k') error = `For now we only take jobs up to ${money(config.maxQuoteCents)}. Bigger building jobs need a registered builder and a written contract.`;
+    else if (config.maxQuoteFor(values.sector) && BUDGET_FLOOR[values.budget] >= config.maxQuoteFor(values.sector)) error = capMessage(values.sector);
     else if (!C.timingName[values.timing]) error = 'Pick when you need it done.';
     else if (hasContactDetails(values.title, values.description, values.requirements)) error = NO_CONTACTS_CUSTOMER;
     else if (values.customer_id && q.postedToday.get(values.customer_id).n >= JOBS_PER_DAY) error = `You've posted ${JOBS_PER_DAY} jobs today, which is our daily limit. Email ${config.supportEmail} if you need more.`;
@@ -363,8 +371,14 @@ router.get('/jobs/:id', loadJob, (req, res) => {
     // Contact details are swapped only once the money is held, so the job stays on the platform.
     contactsVisible: job.status === 'paid' || job.status === 'completed',
     payment: payments.paymentForJob(job.id),
+    // A sign-off waiting out the hold after payment: when the payout goes to the tradie.
+    payoutDue: (() => {
+      const p = payments.paymentForJob(job.id);
+      return p && p.status === 'held' && p.release_requested_at ? payments.releaseDueAt(p) : null;
+    })(),
     review: q.review.get(job.id),
     paymentsAvailable: payments.available,
+    paymentsOpen: config.canPay(req.user),
     simulatedPayments: payments.simulated,
     justPaid: req.query.paid === '1',
   });
@@ -411,10 +425,10 @@ router.post('/jobs/:id/quotes', requireRole('tradie'), requireCan('quote'), requ
     flash(req, 'error', 'Your public liability insurance has expired. Update the expiry date in your business details to keep quoting.');
   } else if (!amount) {
     flash(req, 'error', 'Enter your price in dollars, e.g. 850 or 1,250.');
-  } else if (amount < MIN_QUOTE_CENTS) {
-    flash(req, 'error', `Quotes start at ${money(MIN_QUOTE_CENTS)}.`);
-  } else if (config.maxQuoteCents && amount > config.maxQuoteCents) {
-    flash(req, 'error', `Quotes on ${config.siteName} are limited to ${money(config.maxQuoteCents)} for now. Bigger building jobs in WA need a registered builder and a written contract, so arrange those directly.`);
+  } else if (amount < config.minQuoteCents) {
+    flash(req, 'error', `Quotes start at ${money(config.minQuoteCents)}. For a smaller job, quote the minimum and say what else you'll do while you're there.`);
+  } else if (config.maxQuoteFor(job.sector) && amount > config.maxQuoteFor(job.sector)) {
+    flash(req, 'error', `${capMessage(job.sector)} Arrange anything bigger with the customer directly.`);
   } else if (message.length < 20) {
     flash(req, 'error', "Add a short note about what's included so the customer can compare quotes.");
   } else if (hasContactDetails(message)) {
@@ -485,6 +499,15 @@ router.post('/jobs/:id/pay', requireLogin, loadJob, ownsJob, requireJobAction('p
   const job = req.job;
   if (job.status !== 'awarded') return res.redirect(`/jobs/${job.id}`);
   const quote = q.quote.get(job.accepted_quote_id);
+  // Until real card payments are switched on, a customer never meets a test checkout.
+  if (!config.canPay(req.user)) {
+    if (!toldAdminUnpaid.has(job.id)) {
+      toldAdminUnpaid.add(job.id);
+      notify.adminAlert(`${req.user.name} tried to pay for job ${job.id} ("${job.title}", ${money(quote.amount_cents)}), but card payments aren't live yet. Get in touch with them.`);
+    }
+    flash(req, 'info', `Card payments switch on shortly. Your accepted quote is saved, and we'll email you as soon as you can pay. Questions? Email ${config.supportEmail}.`);
+    return res.redirect(`/jobs/${job.id}#payment`);
+  }
   if (!cleared(q.profile.get(quote.tradie_id))) {
     flash(req, 'error', `That tradie can't take new jobs right now while we recheck their details. Wait a day before paying, or email ${config.supportEmail} if you'd rather cancel.`);
     return res.redirect(`/jobs/${job.id}#payment`);
@@ -530,6 +553,12 @@ router.post('/jobs/:id/release', requireLogin, loadJob, ownsJob, requireJobActio
   if (!profile.stripe_account_id || !profile.payouts_enabled) {
     flash(req, 'error', "The tradie hasn't finished setting up payouts yet. The money is safe with us. Try again once they're set up.");
     return res.redirect(`/jobs/${job.id}`);
+  }
+  // Inside the hold after payment: record the sign-off, and the payout goes out when the hold ends.
+  if (payments.releaseDueAt(payment) > new Date()) {
+    const due = payments.requestRelease(payment) || payments.releaseDueAt(payment);
+    flash(req, 'success', `Thanks, the job's signed off. We hold every payment for a few days to protect against card fraud, so ${notify.businessOf(quote.tradie_id)} gets paid on ${perthDate(due)}. Leave a review below to help the next person pick a tradie.`);
+    return res.redirect(`/jobs/${job.id}#review`);
   }
   try {
     await payments.release(payment, profile);
