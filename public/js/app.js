@@ -172,3 +172,33 @@ document.querySelectorAll('input[type=file][data-preview]').forEach(function (in
   input.addEventListener('input', show);
   show();
 })();
+
+// Quick jobs search: filters the templates as you type, using the same rule as the server
+// (quickjobs.search): every word typed must start some word of the template. With no match, offers to
+// post what was typed as a job.
+(function () {
+  var input = document.querySelector('[data-quick-search]');
+  if (!input) return;
+  var items = Array.prototype.slice.call(document.querySelectorAll('[data-quick-item]'));
+  var groups = Array.prototype.slice.call(document.querySelectorAll('[data-quick-group]'));
+  var none = document.querySelector('[data-quick-none]');
+  var post = document.querySelector('[data-quick-post]');
+  var terms = Array.prototype.slice.call(document.querySelectorAll('[data-quick-term]'));
+  function filter() {
+    var typed = input.value.trim();
+    var want = typed.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    var shown = 0;
+    items.forEach(function (li) {
+      var words = li.getAttribute('data-search').split(/[^a-z0-9]+/);
+      var ok = want.every(function (t) { return words.some(function (w) { return w.indexOf(t) === 0; }); });
+      li.hidden = !ok;
+      if (ok) shown += 1;
+    });
+    groups.forEach(function (g) { g.hidden = !g.querySelector('[data-quick-item]:not([hidden])'); });
+    none.hidden = shown > 0;
+    terms.forEach(function (t) { t.textContent = typed; });
+    post.href = '/jobs/new?title=' + encodeURIComponent(typed);
+  }
+  input.addEventListener('input', filter);
+  filter();
+})();

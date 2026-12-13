@@ -4092,3 +4092,42 @@ aside .row {
   border: 1px solid var(--rule);
   border-radius: 3px;
 }
+
+.quick-search {
+  display: flex;
+  gap: 8px;
+  max-width: 640px;
+  margin: 8px 0 8px;
+}
+
+.quick-search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 12px 14px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r);
+  background: var(--white);
+}
+
+.quick-group {
+  margin-top: 32px;
+}
+
+.quick-group h2 {
+  font-size: 1.2rem;
+  margin: 0 0 4px;
+}
+
+.quick-none {
+  margin-top: 24px;
+  padding: 20px;
+  background: var(--paper-2);
+  border-radius: var(--r);
+  max-width: 640px;
+}
+
+.quick-none p {
+  margin-top: 0;
+}

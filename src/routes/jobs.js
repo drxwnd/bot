@@ -172,8 +172,9 @@ router.get('/jobs/new', (req, res) => {
     title: quick ? `Post a quick job: ${quick.name}` : 'Post a job',
     values: {
       quick: quick ? quick.slug : '',
-      title: quick ? quick.name : '',
-      budget: quick ? 'under-500' : '',
+      // A search on the Quick jobs page with no matching template carries what was typed over as the title.
+      title: quick ? quick.name : oneLine(req.query.title, 120),
+      budget: quick ? quick.budget : '',
       trade: quick ? quick.trade : C.oneOf(C.tradeName, req.query.trade),
       sector: C.oneOf(C.sectorName, req.query.sector, 'housing'),
       timing: C.oneOf(C.timingName, req.query.timing),

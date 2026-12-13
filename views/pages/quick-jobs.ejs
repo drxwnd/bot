@@ -3,21 +3,37 @@
   <div class="page-head" style="padding-top:0">
     <span class="eyebrow">Small jobs, done fast</span>
     <h1>Quick jobs</h1>
-    <p>Oven swaps, new taps, light fittings and other small jobs. Pick one, add a photo and your suburb, and checked local tradies send you a price. It takes about a minute to post.</p>
+    <p>Oven swaps, new taps, light fittings and other small jobs. Pick one and the job's filled in for you: add a photo and your suburb, and checked local tradies send you a price.</p>
   </div>
 
-  <ul class="quick-grid">
-    <% QUICK_JOBS.forEach(q => { %>
-      <li>
-        <a class="quick-card" href="/jobs/new?quick=<%= q.slug %>">
-          <span class="quick-trade"><%= tradeName[q.trade] %></span>
-          <strong><%= q.name %></strong>
-          <span class="quick-blurb"><%= q.blurb %></span>
-          <span class="quick-go">Post this job<% if (open[q.slug]) { %> <span class="muted">&middot; <%= open[q.slug] %> open now</span><% } %></span>
-        </a>
-      </li>
-    <% }) %>
-  </ul>
+  <form class="quick-search" method="get" action="/quick-jobs" role="search">
+    <label for="quick-q" class="sr-only">What do you need done?</label>
+    <input id="quick-q" name="q" type="search" value="<%= query %>" placeholder="What do you need done? e.g. oven, leaking tap, blocked drain" autocomplete="off" data-quick-search>
+    <button class="btn">Search</button>
+  </form>
+
+  <div class="quick-none" data-quick-none <%= matches.size ? 'hidden' : '' %>>
+    <p><strong>No template for "<span data-quick-term><%= query %></span>" yet.</strong> That's fine: post it as a job and describe it in your own words.</p>
+    <a class="btn accent" href="/jobs/new?title=<%= encodeURIComponent(query) %>" data-quick-post>Post "<span data-quick-term><%= query %></span>" as a job</a>
+  </div>
+
+  <% QUICK_GROUPS.forEach(g => { const items = QUICK_JOBS.filter(q => q.group === g.slug); %>
+    <section class="quick-group" data-quick-group <%= items.some(q => matches.has(q.slug)) ? '' : 'hidden' %>>
+      <h2><%= g.name %></h2>
+      <ul class="quick-grid">
+        <% items.forEach(q => { %>
+          <li data-quick-item data-search="<%= quickSearchText(q, tradeName[q.trade] || '') %>" <%= matches.has(q.slug) ? '' : 'hidden' %>>
+            <a class="quick-card" href="/jobs/new?quick=<%= q.slug %>">
+              <span class="quick-trade"><%= tradeName[q.trade] %></span>
+              <strong><%= q.name %></strong>
+              <span class="quick-blurb"><%= q.blurb %></span>
+              <span class="quick-go">Use this<% if (open[q.slug]) { %> <span class="muted">&middot; <%= open[q.slug] %> open now</span><% } %></span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% }) %>
 
   <p class="muted" style="margin-top:28px">Something else? <a href="/jobs/new">Post any job</a>, big or small.</p>
 

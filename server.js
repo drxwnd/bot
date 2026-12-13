@@ -10,7 +10,7 @@ const { locals, formatAbn } = require('./src/helpers');
 const { loadSession, verifyCsrf } = require('./src/middleware');
 const seo = require('./src/seo');
 const { TRADE_INFO, REGION_INFO } = require('./src/seo-content');
-const { QUICK_JOBS, quickBySlug, quickName, FEATURED: QUICK_FEATURED } = require('./src/quickjobs');
+const { QUICK_JOBS, GROUPS: QUICK_GROUPS, quickBySlug, quickName, FEATURED: QUICK_FEATURED, searchText: quickSearchText } = require('./src/quickjobs');
 const { HEARD, heardName } = require('./src/source');
 const { PHOTOS } = require('./src/photos');
 const db = require('./src/db');
@@ -31,6 +31,8 @@ Object.assign(app.locals, locals, {
   quickBySlug,
   quickName,
   QUICK_FEATURED,
+  QUICK_GROUPS,
+  quickSearchText,
   HEARD,
   heardName,
   REGION_INFO,

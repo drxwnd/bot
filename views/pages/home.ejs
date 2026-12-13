@@ -46,6 +46,11 @@
       <h2>Quick jobs</h2>
       <p class="muted">Small jobs, sorted fast. Pick one and post it in about a minute.</p>
     </div>
+    <form class="quick-search" method="get" action="/quick-jobs" role="search">
+      <label for="home-quick-q" class="sr-only">What do you need done?</label>
+      <input id="home-quick-q" name="q" type="search" placeholder="What do you need done? e.g. oven, leaking tap" autocomplete="off">
+      <button class="btn">Search</button>
+    </form>
     <ul class="quick-grid compact">
       <% QUICK_FEATURED.map(s => quickBySlug[s]).forEach(q => { %>
         <li>

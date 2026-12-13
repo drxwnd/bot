@@ -64,10 +64,16 @@ for (const sector of C.SECTORS) {
 }
 
 // Quick jobs: small jobs with a set scope, like an oven swap. Each one opens a prefilled job form.
+const quickjobs = require('../quickjobs');
 const openQuick = db.prepare("SELECT quick, COUNT(*) AS n FROM jobs WHERE status = 'open' AND quick IS NOT NULL GROUP BY quick");
 router.get('/quick-jobs', (req, res) => {
   const open = Object.fromEntries(openQuick.all().map((r) => [r.quick, r.n]));
+  // ?q= is the search box (without JavaScript it's done here; with it, the page filters as you type).
+  const query = String(req.query.q || '').slice(0, 80);
+  if (query) res.locals.robots = 'noindex, follow';
   res.render('pages/quick-jobs', {
+    query,
+    matches: new Set(quickjobs.search(query, C.tradeName).map((q) => q.slug)),
     title: 'Quick jobs: oven swaps, taps, lights and more',
     description: 'Small jobs done fast in Perth and WA: oven and cooktop swaps, taps, toilets, light fittings, TV mounting and more. Post in a minute and get quotes from checked tradies.',
     open,

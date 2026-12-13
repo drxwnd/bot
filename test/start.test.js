@@ -221,3 +221,35 @@ test('where people came from is saved with their account and job', async () => {
   assert.strictEqual(fran.heard_from, 'friend');
   assert.strictEqual(db.prepare('SELECT source FROM jobs WHERE customer_id = ?').get(fran.id).source, 'flyer / morley-dec');
 });
+
+test('quick jobs search: other words find the right template, and no match offers a custom job', async () => {
+  const quickjobs = require('../src/quickjobs');
+  const C = require('../src/constants');
+  const names = (q) => quickjobs.search(q, C.tradeName).map((j) => j.slug);
+  assert.ok(names('stove').includes('oven-swap'));
+  assert.ok(names('leaking tap').includes('tap-swap'));
+  assert.ok(names('blocked').includes('blocked-drain'));
+  assert.ok(names('ikea').includes('flatpack'));
+  assert.ok(!names('stove').includes('tap-swap'));
+  assert.deepStrictEqual(names('zzzz'), []);
+  assert.strictEqual(names('').length, quickjobs.QUICK_JOBS.length);
+  // Every template has a known trade and group, and a budget the form accepts.
+  for (const q of quickjobs.QUICK_JOBS) {
+    assert.ok(C.tradeName[q.trade], `${q.slug} trade`);
+    assert.ok(quickjobs.GROUPS.some((g) => g.slug === q.group), `${q.slug} group`);
+    assert.ok(C.budgetName[q.budget], `${q.slug} budget`);
+  }
+
+  const b = browser();
+  let res = await b.get('/quick-jobs?q=stove');
+  assert.match(res.text, /<li data-quick-item data-search="[^"]*oven[^"]*" >/);
+  assert.match(res.text, /data-quick-none hidden/);
+  res = await b.get('/quick-jobs?q=pergola');
+  assert.match(res.text, /No template for "<span data-quick-term>pergola/);
+  assert.match(res.text, /href="\/jobs\/new\?title=pergola"/);
+  res = await b.get('/jobs/new?title=Build%20a%20pergola');
+  assert.match(res.text, /value="Build a pergola"/);
+  // A template's own budget is filled in.
+  res = await b.get('/jobs/new?quick=hot-water');
+  assert.match(res.text, /value="500-2k" selected/);
+});
