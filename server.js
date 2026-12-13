@@ -114,6 +114,11 @@ app.use(
 );
 app.use(loadSession);
 app.use(require('./src/source').capture);
+// Unread messages, for the header and dashboard menu.
+app.use((req, res, next) => {
+  res.locals.unreadMessages = req.user ? require('./src/messages').unreadFor(req) : 0;
+  next();
+});
 app.use(seo.seoDefaults);
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: config.isProd ? '7d' : 0 }));
@@ -135,6 +140,7 @@ app.use((req, res, next) => {
 // Demo tour: click through every page as any demo account, with a note box on each. Local only: it
 // logs people in without a password, so it never runs in production.
 if (process.env.DEMO_TOUR === '1' && !config.isProd) app.use(require('./src/routes/tour'));
+app.use(require('./src/routes/messages'));
 app.use(require('./src/routes/seo'));
 app.use(require('./src/routes/start'));
 app.use(require('./src/routes/team'));

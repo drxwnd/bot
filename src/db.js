@@ -128,6 +128,35 @@ addColumn('payments', 'release_requested_at', 'TEXT');
 addColumn('users', 'source', 'TEXT');
 addColumn('users', 'heard_from', 'TEXT');
 addColumn('jobs', 'source', 'TEXT');
+
+// Messages between a customer and a tradie about a job (src/messages.js). A conversation is one job and
+// one tradie business. read_at is when the other side opened it.
+// customer_reviews: the tradie's rating of the customer after a finished job, shown to other tradies
+// when that customer posts again.
+db.exec(`
+CREATE TABLE IF NOT EXISTS messages (
+  id         INTEGER PRIMARY KEY,
+  job_id     INTEGER NOT NULL REFERENCES jobs(id),
+  tradie_id  INTEGER NOT NULL REFERENCES users(id),
+  sender_id  INTEGER NOT NULL REFERENCES users(id),
+  from_side  TEXT NOT NULL CHECK (from_side IN ('customer', 'tradie')),
+  body       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  read_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS messages_thread ON messages(job_id, tradie_id, id);
+CREATE INDEX IF NOT EXISTS messages_tradie ON messages(tradie_id, from_side, read_at);
+CREATE TABLE IF NOT EXISTS customer_reviews (
+  id          INTEGER PRIMARY KEY,
+  job_id      INTEGER NOT NULL UNIQUE REFERENCES jobs(id),
+  tradie_id   INTEGER NOT NULL REFERENCES users(id),
+  customer_id INTEGER NOT NULL REFERENCES users(id),
+  rating      INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment     TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS customer_reviews_customer ON customer_reviews(customer_id);
+`);
 addColumn('tradie_profiles', 'sectors', "TEXT NOT NULL DEFAULT 'housing'");
 addColumn('tradie_profiles', 'tickets', 'TEXT');
 

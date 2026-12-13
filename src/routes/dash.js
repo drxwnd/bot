@@ -85,6 +85,12 @@ const q = {
 
   // ---- Account ----
   user: db.prepare('SELECT * FROM users WHERE id = ?'),
+  toRate: db.prepare(`
+    SELECT j.id, j.title, j.suburb, u.name AS customer_name FROM jobs j
+    JOIN quotes qt ON qt.id = j.accepted_quote_id JOIN users u ON u.id = j.customer_id
+    WHERE qt.tradie_id = ? AND j.status = 'completed'
+      AND NOT EXISTS (SELECT 1 FROM customer_reviews cr WHERE cr.job_id = j.id)
+    ORDER BY j.id DESC LIMIT 5`),
   updateUser: db.prepare('UPDATE users SET name = ?, phone = ?, company = ?, email_alerts = ? WHERE id = ?'),
   setPassword: db.prepare('UPDATE users SET password_hash = ? WHERE id = ?'),
   cancelResets: db.prepare("UPDATE password_resets SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL"),
@@ -178,6 +184,8 @@ router.get('/dashboard', requireLogin, (req, res) => {
     title: 'Dashboard',
     dashNav: 'overview',
     ...ctx,
+    // Finished jobs where the tradie hasn't rated the customer yet.
+    toRate: q.toRate.all(req.account.ownerId),
     steps,
     matches: approved
       ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 5 })

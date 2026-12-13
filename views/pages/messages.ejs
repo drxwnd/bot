@@ -1,0 +1,22 @@
+<% const dash = user.role !== 'admin'; %>
+<% if (dash) { %><%- include('../partials/dash-start') %><% } else { %><%- include('../partials/head') %><div class="wrap page"><% } %>
+<div class="dash-head"><h1>Messages</h1></div>
+<% if (!threads.length) { %>
+  <div class="empty">
+    <strong>No messages yet.</strong>
+    <% if (user.role === 'tradie') { %>Have a question before you quote? Open the job and use "Ask the customer a question".<% } else { %>When a tradie asks about your job, or you message one who's quoted, the conversation shows here.<% } %>
+  </div>
+<% } else { %>
+  <ul class="thread-list">
+    <% threads.forEach(t => { %>
+      <li>
+        <a class="thread-row <%= t.unread ? 'unread' : '' %>" href="/messages/<%= t.job_id %>/<%= t.tradie_id %>">
+          <span class="thread-who"><strong><%= t.other_name %></strong><% if (t.unread) { %> <span class="count-badge"><%= t.unread %> new</span><% } %></span>
+          <span class="thread-job"><%= t.title %><% if (t.suburb) { %> &middot; <%= t.suburb %><% } %> <span class="tag <%= t.job_status %>"><%= STATUS_LABEL[t.job_status] %></span></span>
+          <span class="thread-last small muted"><%= t.last.from_side === (user.role === 'tradie' ? 'tradie' : 'customer') ? 'You: ' : '' %><%= t.last.body.length > 140 ? t.last.body.slice(0, 140) + '…' : t.last.body %> &middot; <%= ago(t.last.created_at) %></span>
+        </a>
+      </li>
+    <% }) %>
+  </ul>
+<% } %>
+<% if (dash) { %><%- include('../partials/dash-end') %><% } else { %></div><%- include('../partials/foot') %><% } %>

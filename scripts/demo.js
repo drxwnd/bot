@@ -371,6 +371,21 @@ const bathroom = work({ title: 'Bathroom wall tiles', client: 'Chris Walker', ad
 hours(bathroom, luca, dayOffset(-21), 480);
 invoice(bathroom, 'RT-0001', 'paid', dayOffset(-20), dayOffset(-6), [['Wall tiling, main bathroom', 1, 2400]]);
 
+// ---- Messages and customer ratings ----
+const msg = (jobId, tradieId, senderId, side, body, hoursAgo, read = true) => db.prepare(`
+  INSERT INTO messages (job_id, tradie_id, sender_id, from_side, body, created_at, read_at)
+  VALUES (?, ?, ?, ?, ?, datetime('now', ?), CASE WHEN ? THEN datetime('now') END)`).run(jobId, tradieId, senderId, side, body, `-${hoursAgo} hours`, read ? 1 : 0);
+msg(shower, russo, russo, 'tradie', 'Hi Sarah, quick one before I come round: is the damp patch on the hallway wall soft to touch, or just stained?', 4);
+msg(shower, russo, sarah, 'customer', "Just stained, it feels solid. It's been there a couple of months.", 3);
+msg(shower, russo, russo, 'tradie', "Good, that usually means the grout's letting water through rather than the waterproofing failing. My quote covers it either way, and I'll check with a moisture meter on the day.", 2, false);
+msg(hws, northside, northside, 'tradie', "Hi Tom, is there power and a cold water isolation valve right next to the unit? If so I can do the swap tomorrow morning.", 5);
+msg(hws, northside, tom, 'customer', 'Yes to both. Unit is on the side of the house, gate is unlocked.', 1, false);
+// Tradies' ratings of some past customers (others are left for the "Rate customer" prompt).
+db.prepare(`
+  INSERT INTO customer_reviews (job_id, tradie_id, customer_id, rating, comment, created_at)
+  SELECT j.id, q.tradie_id, j.customer_id, 5, 'Clear about what they wanted, easy access, and signed off straight away.', datetime('now', '-5 days')
+  FROM jobs j JOIN quotes q ON q.id = j.accepted_quote_id WHERE j.status = 'completed' ORDER BY j.id LIMIT 4`).run();
+
 console.log(`Demo data loaded:
   ${db.prepare('SELECT COUNT(*) n FROM tradie_profiles').get().n} tradie businesses, ${db.prepare('SELECT COUNT(*) n FROM jobs').get().n} jobs, ${db.prepare('SELECT COUNT(*) n FROM quotes').get().n} quotes, ${db.prepare('SELECT COUNT(*) n FROM reviews').get().n} reviews
 

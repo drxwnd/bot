@@ -83,6 +83,8 @@ const BUDGETS = [
   { slug: '2k-10k', name: '$2,000 – $10,000' },
   { slug: '10k-50k', name: '$10,000 – $50,000' },
   { slug: 'over-50k', name: '$50,000+' },
+  // The customer has no figure in mind and wants tradies to say what they'd do it for.
+  { slug: 'offers', name: 'Open to offers' },
   { slug: 'unsure', name: 'Not sure yet' },
 ];
 

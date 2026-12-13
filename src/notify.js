@@ -118,6 +118,14 @@ function paymentReleased(jobId, { askForReview = true } = {}) {
   if (askForReview) send(customer, 'review_request', E.reviewRequest(customer, job, businessOf(tradie.id)));
 }
 
+// A message in a job conversation: email the other side (the customer, or the tradie business owner).
+function newMessage(jobId, tradieId, fromSide, body) {
+  const job = q.job.get(jobId);
+  const recipient = q.user.get(fromSide === 'tradie' ? job.customer_id : tradieId);
+  const fromName = fromSide === 'tradie' ? businessOf(tradieId) : q.user.get(job.customer_id).name;
+  send(recipient, 'message', E.newMessage(recipient, job, fromName, body, `${config.siteUrl}/messages/${jobId}/${tradieId}`));
+}
+
 // The customer signed the job off during the hold after payment: the payout goes out on `due`.
 function releaseRequested(jobId, due) {
   const job = q.job.get(jobId);
@@ -185,7 +193,7 @@ function safe(fn) {
 module.exports = {
   ...Object.fromEntries(
     Object.entries({
-      jobPosted, quoteReceived, jobClosed, reviewReceived, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded,
+      jobPosted, quoteReceived, jobClosed, reviewReceived, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded, newMessage,
       tradieReviewed, tradieSubmitted, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert,
     }).map(([k, fn]) => [k, safe(fn)]),
   ),

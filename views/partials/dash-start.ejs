@@ -8,6 +8,7 @@
     items.push({ key: 'quotes', href: '/dashboard/quotes', label: 'Quotes' });
     items.push({ key: 'work', href: '/work', label: 'Work' });
     if (can('money')) items.push({ key: 'earnings', href: '/dashboard/earnings', label: 'Earnings' });
+    items.push({ key: 'messages', href: '/messages', label: unreadMessages ? `Messages (${unreadMessages})` : 'Messages' });
     items.push({ key: 'reviews', href: '/dashboard/reviews', label: 'Reviews' });
     if (can('profile')) items.push({ key: 'profile', href: '/dashboard/profile', label: 'Business profile' });
     if (can('profile') && user.profile) items.push({ key: 'photos', href: '/dashboard/profile/photos', label: 'Logo and photos' });
@@ -16,6 +17,7 @@
     items.push({ key: 'overview', href: '/dashboard', label: 'Overview' });
     items.push({ key: 'jobs', href: '/dashboard/jobs', label: 'Jobs' });
     items.push({ key: 'payments', href: '/dashboard/payments', label: 'Payments' });
+    items.push({ key: 'messages', href: '/messages', label: unreadMessages ? `Messages (${unreadMessages})` : 'Messages' });
     items.push({ key: 'reviews', href: '/dashboard/reviews', label: 'Reviews' });
   }
   if (can('team')) items.push({ key: 'team', href: '/team', label: 'Team' });

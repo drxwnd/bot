@@ -31,7 +31,7 @@ function requireJobAction(action, message) {
   };
 }
 // The cheapest end of each budget band, to refuse a band that's over the job's quote cap.
-const BUDGET_FLOOR = { 'under-500': 0, '500-2k': 50000, '2k-10k': 200000, '10k-50k': 1000000, 'over-50k': 5000000, unsure: 0 };
+const BUDGET_FLOOR = { 'under-500': 0, '500-2k': 50000, '2k-10k': 200000, '10k-50k': 1000000, 'over-50k': 5000000, offers: 0, unsure: 0 };
 const capMessage = (sector) => sector === 'housing' && config.homeMaxQuoteCents
   ? `Jobs at a home are limited to ${money(config.maxQuoteFor('housing'))} for now. In WA, home building work over that needs a written contract with a small deposit, which held payment doesn't fit yet.`
   : `For now we only take jobs up to ${money(config.maxQuoteFor(sector))}. Bigger building jobs need a registered builder and a written contract.`;
@@ -99,6 +99,11 @@ const q = {
   declineAll: db.prepare(`UPDATE quotes SET status = 'declined' WHERE job_id = ? AND status IN ('pending', 'accepted')`),
   profile: db.prepare('SELECT * FROM tradie_profiles WHERE user_id = ?'),
   review: db.prepare('SELECT * FROM reviews WHERE job_id = ?'),
+  // Tradies' ratings of customers: only ever shown to tradies.
+  customerReview: db.prepare('SELECT * FROM customer_reviews WHERE job_id = ?'),
+  insertCustomerReview: db.prepare('INSERT INTO customer_reviews (job_id, tradie_id, customer_id, rating, comment) VALUES (?, ?, ?, ?, ?)'),
+  customerRating: db.prepare('SELECT ROUND(AVG(rating), 1) AS rating, COUNT(*) AS n FROM customer_reviews WHERE customer_id = ?'),
+  customerNotes: db.prepare("SELECT rating, comment, created_at FROM customer_reviews WHERE customer_id = ? AND comment IS NOT NULL AND comment != '' ORDER BY id DESC LIMIT 3"),
   insertReview: db.prepare(
     'INSERT INTO reviews (job_id, tradie_id, customer_id, rating, comment) VALUES (?, ?, ?, ?, ?)',
   ),
@@ -378,6 +383,9 @@ router.get('/jobs/:id', loadJob, (req, res) => {
       return p && p.status === 'held' && p.release_requested_at ? payments.releaseDueAt(p) : null;
     })(),
     review: q.review.get(job.id),
+    customerReview: isAwardedTradie ? q.customerReview.get(job.id) : null,
+    // What other tradies said about this customer, for tradies deciding whether to quote.
+    customerRating: isTradie ? { ...q.customerRating.get(job.customer_id), notes: q.customerNotes.all(job.customer_id) } : null,
     paymentsAvailable: payments.available,
     paymentsOpen: config.canPay(req.user),
     simulatedPayments: payments.simulated,
@@ -568,6 +576,29 @@ router.post('/jobs/:id/release', requireLogin, loadJob, ownsJob, requireJobActio
   } catch (err) {
     next(err);
   }
+});
+
+// ---- Tradie rates the customer (only other tradies see it) ----
+
+router.post('/jobs/:id/customer-review', requireRole('tradie'), requireCan('quote'), loadJob, (req, res) => {
+  const job = req.job;
+  const quote = job.accepted_quote_id && q.quote.get(job.accepted_quote_id);
+  if (!quote || quote.tradie_id !== req.account.ownerId || job.status !== 'completed' || q.customerReview.get(job.id)) {
+    return res.redirect(`/jobs/${job.id}`);
+  }
+  const rating = Number(req.body.rating);
+  const comment = String(req.body.comment || '').trim().slice(0, 1000) || null;
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    flash(req, 'error', 'Pick a star rating.');
+    return res.redirect(`/jobs/${job.id}#rate-customer`);
+  }
+  if (hasContactDetails(comment)) {
+    flash(req, 'error', 'Leave phone numbers, emails and web links out of the rating.');
+    return res.redirect(`/jobs/${job.id}#rate-customer`);
+  }
+  q.insertCustomerReview.run(job.id, req.account.ownerId, job.customer_id, rating, comment);
+  flash(req, 'success', 'Thanks. Other tradies will see your rating when this customer posts a job. The customer never sees it.');
+  res.redirect(`/jobs/${job.id}`);
 });
 
 // ---- Review ----

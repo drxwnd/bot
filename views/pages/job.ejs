@@ -36,6 +36,7 @@
       <% if (isOwner && awardedTradie) { %>
         <div class="contact">
           <h3>Your tradie</h3>
+          <% if (can('post')) { %><p style="margin:0 0 12px"><a class="btn ghost small" href="/messages/<%= job.id %>/<%= awardedTradie.tradie_id %>">Message <%= awardedTradie.business_name %></a></p><% } %>
           <dl class="kv">
             <dt>Business</dt><dd><a href="/tradies/<%= awardedTradie.tradie_id %>"><%= awardedTradie.business_name %></a></dd>
             <dt>Contact</dt><dd><%= awardedTradie.tradie_name %></dd>
@@ -150,6 +151,7 @@
               <span>
                 <% if (qt.start_date) { %>Can start <%= new Date(qt.start_date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) %> &middot; <% } %>
                 Sent <%= ago(qt.created_at) %> &middot; inc. GST
+                <% if (qt.status === 'pending' || qt.status === 'accepted') { %> &middot; <a href="/messages/<%= job.id %>/<%= qt.tradie_id %>">Message <%= qt.business_name %></a><% } %>
               </span>
               <% if (job.status === 'open' && qt.status === 'pending' && !canAccept) { %>
                 <span class="small">A manager accepts quotes</span>
@@ -173,6 +175,7 @@
       <% if (isAwardedTradie) { %>
         <div class="contact">
           <h3>Customer details</h3>
+          <% if (can('quote')) { %><p style="margin:0 0 12px"><a class="btn ghost small" href="/messages/<%= job.id %>/<%= account.ownerId %>">Message the customer</a></p><% } %>
           <dl class="kv">
             <dt>Name</dt><dd><%= job.customer_name %></dd>
             <% if (job.customer_company) { %><dt>Business</dt><dd><%= job.customer_company %></dd><% } %>
@@ -203,6 +206,37 @@
         </div>
       <% } %>
 
+      <%# ---------- Winning tradie rates the customer (only tradies see these) ---------- %>
+      <% if (isAwardedTradie && job.status === 'completed' && can('quote')) { %>
+        <div id="rate-customer" style="margin-bottom:40px">
+          <% if (customerReview) { %>
+            <h2 style="font-size:1.4rem">Your rating of the customer</h2>
+            <p><span class="stars-static" style="color:var(--accent)"><%= '★'.repeat(customerReview.rating) %><%= '☆'.repeat(5 - customerReview.rating) %></span></p>
+            <% if (customerReview.comment) { %><p class="prose"><%= customerReview.comment %></p><% } %>
+            <p class="small muted">Other tradies see this when <%= job.customer_name %> posts a job. The customer doesn't.</p>
+          <% } else { %>
+            <h2 style="font-size:1.4rem">How was <%= job.customer_name %> to work for?</h2>
+            <p class="small muted">Only other tradies see this, when this customer posts another job. The customer never sees it.</p>
+            <form method="post" action="/jobs/<%= job.id %>/customer-review" class="box">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <div class="field">
+                <span class="label">Rating</span>
+                <div class="stars">
+                  <% for (let i = 5; i >= 1; i--) { %>
+                    <input type="radio" id="cr<%= i %>" name="rating" value="<%= i %>" required><label for="cr<%= i %>" title="<%= i %> star<%= i > 1 ? 's' : '' %>">★</label>
+                  <% } %>
+                </div>
+              </div>
+              <div class="field">
+                <label for="cr-comment">Comments <span class="hint" style="display:inline">(optional)</span></label>
+                <textarea id="cr-comment" name="comment" style="min-height:90px" placeholder="Clear about what they wanted? Easy access? Paid and signed off promptly?"></textarea>
+              </div>
+              <button class="btn">Save rating</button>
+            </form>
+          <% } %>
+        </div>
+      <% } %>
+
       <%# ---------- Job details (everyone) ---------- %>
       <h2 style="font-size:1.4rem">Job details</h2>
       <p class="prose"><%= job.description %></p>
@@ -219,6 +253,15 @@
       <%# ---------- Tradie quoting ---------- %>
       <% if (isTradie && !isAwardedTradie) { %>
         <div id="quote" style="margin-top:40px">
+          <% if (customerRating && customerRating.n) { %>
+            <div class="box" style="margin-bottom:20px">
+              <strong>This customer:</strong> <span style="color:var(--accent)">★</span> <%= customerRating.rating %> from <%= customerRating.n %> tradie<%= customerRating.n === 1 ? '' : 's' %> who worked for them
+              <% customerRating.notes.forEach(n => { %><p class="small muted" style="margin:6px 0 0">"<%= n.comment %>" (<%= n.rating %>★, <%= ago(n.created_at) %>)</p><% }) %>
+            </div>
+          <% } %>
+          <% if (user.profile && user.profile.status === 'approved' && job.status === 'open' && can('quote')) { %>
+            <p style="margin:0 0 20px"><a class="btn ghost small" href="/messages/<%= job.id %>/<%= account.ownerId %>">Ask the customer a question</a> <span class="small muted">Questions and answers stay on the job.</span></p>
+          <% } %>
           <% if (!user.profile || user.profile.status !== 'approved') { %>
             <div class="notice info">You'll be able to quote once your account has been checked. <a href="/dashboard">See your status</a>.</div>
           <% } else if (myQuote && myQuote.status !== 'withdrawn') { %>

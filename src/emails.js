@@ -211,6 +211,18 @@ const T = {
       button: { label: 'View the job', href: url(`/jobs/${job.id}`) },
     }),
 
+  newMessage: (recipient, job, fromName, body, link) =>
+    layout({
+      subject: `New message from ${fromName} about "${job.title}"`.slice(0, 150),
+      heading: `${fromName} sent you a message`,
+      lines: [
+        `About "${job.title}":`,
+        body.length > 600 ? `${body.slice(0, 600)}…` : body,
+        'Reply on the site so the conversation stays with the job. It helps us sort things out if anything goes wrong.',
+      ],
+      button: { label: 'Read and reply', href: link },
+    }),
+
   reviewRequest: (customer, job, business) =>
     layout({
       subject: `How did ${business} go?`,

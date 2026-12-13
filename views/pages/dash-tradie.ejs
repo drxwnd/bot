@@ -43,7 +43,7 @@
   <div>
     <section class="card">
       <div class="card-head"><h2>Needs you</h2></div>
-      <% if (!actions.length) { %>
+      <% if (!actions.length && !toRate.length) { %>
         <p class="muted small" style="margin:0">Nothing waiting on you. Nice.</p>
       <% } else { %>
         <ul class="action-list">
@@ -52,6 +52,13 @@
               <span class="dot <%= qt.state.action ? 'go' : 'wait' %>" aria-hidden="true"></span>
               <span><strong><%= qt.title %></strong><small><%= qt.state.action ? 'Paid. Go ahead with the job.' : 'Accepted. Waiting for the customer to pay.' %> <%= qt.suburb %></small></span>
               <a class="btn small <%= qt.state.action ? 'accent' : 'ghost' %>" href="/jobs/<%= qt.job_id %>"><%= qt.state.action ? 'Open job' : 'View' %></a>
+            </li>
+          <% }) %>
+          <% toRate.forEach(j => { %>
+            <li>
+              <span class="dot wait" aria-hidden="true"></span>
+              <span><strong><%= j.title %></strong><small>Done. How was <%= j.customer_name %> to work for? <%= j.suburb %></small></span>
+              <a class="btn small ghost" href="/jobs/<%= j.id %>#rate-customer">Rate customer</a>
             </li>
           <% }) %>
         </ul>

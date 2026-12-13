@@ -47,11 +47,16 @@ function examples() {
       AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.job_id = j.id AND q.tradie_id = ?) LIMIT 1`, dan ? dan.id : 0),
     awarded: jobIn('awarded'),
     paid: jobIn('paid'),
+    completedForDan: one(`SELECT j.id, j.title FROM jobs j JOIN quotes q ON q.id = j.accepted_quote_id
+      WHERE j.status = 'completed' AND q.tradie_id = ? AND NOT EXISTS (SELECT 1 FROM customer_reviews c WHERE c.job_id = j.id) LIMIT 1`, dan ? dan.id : 0),
     completed: jobIn('completed'),
     tradie: one("SELECT u.id, p.business_name FROM users u JOIN tradie_profiles p ON p.user_id = u.id WHERE p.status = 'approved' ORDER BY u.id LIMIT 1"),
     work: dan && one('SELECT id, title FROM work_orders WHERE account_id = ? ORDER BY id LIMIT 1', dan.id),
     invoice: dan && one('SELECT id, number FROM invoices WHERE account_id = ? ORDER BY id LIMIT 1', dan.id),
     invite: one("SELECT token FROM team_members WHERE token IS NOT NULL AND status != 'removed' LIMIT 1"),
+    // A conversation on one of Sarah's jobs with Dan's business, for the message pages.
+    thread: one(`SELECT m.job_id, m.tradie_id FROM messages m JOIN jobs j ON j.id = m.job_id JOIN users u ON u.id = j.customer_id
+      WHERE u.email = 'sarah@demo.local' AND m.tradie_id = ? LIMIT 1`, dan ? dan.id : 0),
   };
 }
 
@@ -102,6 +107,9 @@ function sections() {
         ...job(ex.awarded, owner(ex.awarded), 'Quote accepted, waiting to pay'),
         ...job(ex.paid, owner(ex.paid), 'Paid, money held (release button)'),
         ...job(ex.completed, owner(ex.completed), 'Completed, with review'),
+        ...(ex.tradie ? [{ as: 'homeowner', path: `/tradies/${ex.tradie.id}`, label: `A tradie's profile, as a customer sees it (${ex.tradie.business_name})` }] : []),
+        { as: 'homeowner', path: '/messages', label: 'Messages' },
+        ...(ex.thread ? [{ as: 'homeowner', path: `/messages/${ex.thread.job_id}/${ex.thread.tradie_id}`, label: 'A conversation with a tradie' }] : []),
         { as: 'homeowner', path: '/dashboard/payments', label: 'Payments' },
         { as: 'homeowner', path: '/dashboard/reviews', label: 'Reviews' },
         { as: 'homeowner', path: '/dashboard/account', label: 'Account' },
@@ -121,6 +129,9 @@ function sections() {
         ...job(ex.openQuick, 'electrician', 'A quick job, as an electrician'),
         ...job(ex.paid, 'tradie', 'A job someone else won'),
         { as: 'tradie', path: '/dashboard/quotes', label: 'My quotes' },
+        { as: 'tradie', path: '/messages', label: 'Messages' },
+        ...(ex.thread ? [{ as: 'tradie', path: `/messages/${ex.thread.job_id}/${ex.thread.tradie_id}`, label: 'A conversation with a customer' }] : []),
+        ...job(ex.completedForDan, 'tradie', 'A finished job: rate the customer'),
         { as: 'tradie', path: '/work', label: 'Work: job list' },
         ...(ex.work ? [{ as: 'tradie', path: `/work/${ex.work.id}`, label: `A work order ("${ex.work.title}")` }] : []),
         { as: 'tradie', path: '/work/new', label: 'New work order' },
@@ -143,6 +154,7 @@ function sections() {
       title: 'Admin',
       pages: [
         { as: 'admin', path: '/admin', label: 'Admin: set-up, tradies to approve, jobs, payments, sources, emails' },
+        { as: 'admin', path: '/messages', label: 'All conversations (read-only, for disputes)' },
         { as: 'admin', path: '/admin/flyer/tradies', label: 'Printable flyer for tradies' },
         { as: 'admin', path: '/admin/flyer/customers', label: 'Printable flyer for customers' },
       ],

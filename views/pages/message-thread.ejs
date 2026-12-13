@@ -1,0 +1,36 @@
+<% const dash = side !== 'admin'; const otherName = side === 'tradie' ? customerName : business; %>
+<% if (dash) { %><%- include('../partials/dash-start') %><% } else { %><%- include('../partials/head') %><div class="wrap page"><% } %>
+<div class="dash-head">
+  <div>
+    <p class="small muted" style="margin:0"><a href="/messages">Messages</a></p>
+    <h1 style="margin-top:4px"><%= side === 'admin' ? `${customerName} and ${business}` : otherName %></h1>
+    <p class="small muted" style="margin:4px 0 0">About <a href="/jobs/<%= job.id %>"><%= job.title %></a> &middot; <%= job.suburb %> &middot; <span class="tag <%= job.status %>"><%= STATUS_LABEL[job.status] %></span></p>
+  </div>
+</div>
+
+<div class="thread">
+  <% if (!items.length) { %>
+    <p class="muted">No messages yet. <%= side === 'tradie' ? 'Ask what you need to know to give a proper price: access, sizes, materials, timing.' : '' %></p>
+  <% } %>
+  <% items.forEach(m => { const mine = m.from_side === side; %>
+    <div class="msg <%= side === 'admin' ? m.from_side : (mine ? 'mine' : 'theirs') %>" id="m<%= m.id %>">
+      <div class="msg-meta small muted"><%= mine ? 'You' : (m.from_side === 'tradie' ? business : customerName) %><% if (m.from_side === 'tradie' || m.from_side === 'customer') { %> (<%= m.sender_name %>)<% } %> &middot; <%= ago(m.created_at) %><% if (mine && m.read_at) { %> &middot; read<% } %></div>
+      <div class="msg-body"><%= m.body %></div>
+    </div>
+  <% }) %>
+</div>
+
+<% if (cannotWrite) { %>
+  <% if (side !== 'admin') { %><div class="notice info"><%= cannotWrite %></div><% } %>
+<% } else { %>
+  <form method="post" action="/messages/<%= job.id %>/<%= tradieId %>" class="box msg-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label for="body" class="sr-only">Your message</label>
+    <textarea id="body" name="body" maxlength="<%= maxLength %>" required placeholder="Write a message to <%= otherName %>"><%= draft %></textarea>
+    <div class="msg-form-foot">
+      <span class="small muted"><%= contactsAllowed ? 'Messages stay on the job, so everything is in one place.' : "No phone numbers, emails or links until the job's paid. You'll both get each other's details then." %></span>
+      <button class="btn">Send</button>
+    </div>
+  </form>
+<% } %>
+<% if (dash) { %><%- include('../partials/dash-end') %><% } else { %></div><%- include('../partials/foot') %><% } %>
