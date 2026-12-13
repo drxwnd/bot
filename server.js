@@ -130,6 +130,9 @@ app.use((req, res, next) => {
   res.status(403).render('pages/error', { title: 'Form expired', message: 'That form timed out. Go back, refresh the page and try again.' });
 });
 
+// Demo tour: click through every page as any demo account, with a note box on each. Local only: it
+// logs people in without a password, so it never runs in production.
+if (process.env.DEMO_TOUR === '1' && !config.isProd) app.use(require('./src/routes/tour'));
 app.use(require('./src/routes/seo'));
 app.use(require('./src/routes/start'));
 app.use(require('./src/routes/team'));

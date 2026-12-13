@@ -1,0 +1,23 @@
+<%- include('../partials/head') %>
+<div class="wrap page">
+  <h1>Demo tour</h1>
+  <p class="muted" style="max-width:680px">Every page on the site, with made-up demo data. Each link logs you in as the right kind of user first (no sign-up, no password), so you see the page as they would. Write what needs fixing in the box at the bottom of any page. Only works on your own computer, never on the live site.</p>
+
+  <% sections.forEach(s => { %>
+    <h2 style="font-size:1.3rem;margin-top:36px"><%= s.title %></h2>
+    <ol class="tour-list">
+      <% s.pages.forEach(p => { const who = people.find(x => x.key === p.as); %>
+        <li><a href="/tour/as/<%= p.as %>?next=<%= encodeURIComponent(p.path) %>"><%= p.label %></a> <span class="small muted">as <%= who ? who.label : p.as %></span></li>
+      <% }) %>
+    </ol>
+  <% }) %>
+
+  <h2 style="font-size:1.3rem;margin-top:36px">Your notes so far (<%= notes.length %>)</h2>
+  <% if (!notes.length) { %><p class="muted">None yet.</p><% } %>
+  <ul class="tour-notes">
+    <% notes.slice().reverse().forEach(n => { %>
+      <li><span class="small muted"><%= n.page %> &middot; as <%= n.as %></span><br><%= n.note %></li>
+    <% }) %>
+  </ul>
+</div>
+<%- include('../partials/foot') %>

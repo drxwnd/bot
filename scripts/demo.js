@@ -184,6 +184,21 @@ job({
 });
 
 job({
+  customer: leanne, sector: 'housing', title: 'Replace a few cracked tiles', trade: 'tiling', quick: 'tile-replace',
+  address: '14 Railway Pde, Mount Lawley WA 6050', budget: 'under-500', timing: 'two-weeks', hours: 3,
+  description: 'Rental between tenants. Four cracked floor tiles in the laundry, spares are in the shed. Keys from our office.',
+});
+
+// A quote that's been accepted but not paid yet, so the payment step can be seen.
+const fan = job({
+  customer: tom, sector: 'housing', title: 'Ceiling fan in the main bedroom', trade: 'electrical', quick: 'light-fan',
+  address: '9 Canning Rd, Kalamunda WA 6076', budget: 'under-500', timing: 'two-weeks', days: 1,
+  description: 'Replace the light in the main bedroom with a ceiling fan and light. Fan is bought. Single storey, easy roof access.',
+});
+award(fan, quote(fan, coastline, 320, 'Remove the old light, fit and wire your fan with its light, and test. About two hours. Includes a new ceiling mounting block if needed.', null, 'pending', 20), false, false);
+db.prepare("UPDATE jobs SET awarded_at = datetime('now', '-4 hours') WHERE id = ?").run(fan);
+
+job({
   customer: tom, sector: 'housing', title: 'Replace gutters and downpipes on a single-storey house', trade: 'roofing',
   address: '9 Canning Rd, Kalamunda WA 6076', budget: '2k-10k', timing: 'month', days: 2,
   description: 'About 40m of gutters, rusted through in a few spots. Tiled roof, single storey, easy access from the yard. Want Colorbond in Monument or similar.',

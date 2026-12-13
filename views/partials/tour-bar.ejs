@@ -1,0 +1,16 @@
+<div class="tour-bar">
+  <div class="wrap">
+    <div class="tour-bar-top">
+      <span><strong>Demo tour</strong> &middot; viewing as <%= tour.as %></span>
+      <a href="/tour">All pages</a>
+    </div>
+    <form method="post" action="/tour/notes" class="tour-note">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="page" value="<%= tour.path %>">
+      <input type="hidden" name="as" value="<%= tour.as %>">
+      <label for="tour-note" class="sr-only">What needs fixing on this page?</label>
+      <textarea id="tour-note" name="note" rows="2" placeholder="What needs fixing on this page? (saved for Claude)"></textarea>
+      <button class="btn small">Save note</button>
+    </form>
+  </div>
+</div>
