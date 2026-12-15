@@ -205,6 +205,11 @@ test('job alerts, fees, contact details and reminders', async () => {
   await customer.post(`/jobs/${jobId}/review`, { rating: '5', comment: 'Quick and tidy.' });
   const review = one('SELECT * FROM reviews WHERE job_id = ?', jobId);
   assert.ok(review, 'review saved');
+  assert.strictEqual(review.status, 'pending');
+  page = await admin.get('/admin/reviews');
+  assert.match(page.text, /Quick and tidy\./);
+  await admin.post(`/admin/reviews/job/${review.id}/approve`);
+  assert.strictEqual(one('SELECT status FROM reviews WHERE id = ?', review.id).status, 'approved');
   await tiler.b.get('/dashboard/reviews');
   await tiler.b.post(`/dashboard/reviews/${review.id}/reply`, { reply: 'Thanks Cleo, happy to help.' });
   page = await browser().get(`/tradies/${tiler.id}`);

@@ -162,6 +162,21 @@ function disputeOpened(jobId) {
   for (const a of admins()) send(a, 'admin_dispute', E.disputeOpened(a, job, payment));
 }
 
+// Reviews: the reviewer confirms their email; admins check every review before it goes public.
+function reviewConfirm(to, name, business, link) {
+  send(to, 'review_confirm', E.reviewConfirm(name, business, link));
+}
+
+function reviewToCheck(business, rating, from, flagCount) {
+  for (const a of admins()) send(a, 'review_to_check', E.reviewToCheck(a, business, rating, from, flagCount));
+}
+
+function outsideReviewApproved(reviewId) {
+  const review = db.prepare('SELECT * FROM outside_reviews WHERE id = ?').get(reviewId);
+  const tradie = q.user.get(review.tradie_id);
+  send(tradie, 'review_received', E.outsideReviewApproved(tradie, review));
+}
+
 function adminAlert(text) {
   console.warn('Admin alert:', text);
   for (const a of admins()) send(a, 'admin_alert', E.adminAlert(a, text));
@@ -193,7 +208,7 @@ function safe(fn) {
 module.exports = {
   ...Object.fromEntries(
     Object.entries({
-      jobPosted, quoteReceived, jobClosed, reviewReceived, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded, newMessage,
+      jobPosted, quoteReceived, jobClosed, reviewReceived, reviewConfirm, reviewToCheck, outsideReviewApproved, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded, newMessage,
       tradieReviewed, tradieSubmitted, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert,
     }).map(([k, fn]) => [k, safe(fn)]),
   ),

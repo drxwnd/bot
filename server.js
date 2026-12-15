@@ -114,6 +114,8 @@ app.use(
 );
 app.use(loadSession);
 app.use(require('./src/source').capture);
+// A device id cookie, and which IPs/devices logged-in people use (to spot businesses reviewing themselves).
+app.use(require('./src/reviewguard').deviceMiddleware);
 // Unread messages, for the header and dashboard menu.
 app.use((req, res, next) => {
   res.locals.unreadMessages = req.user ? require('./src/messages').unreadFor(req) : 0;
@@ -141,6 +143,7 @@ app.use((req, res, next) => {
 // logs people in without a password, so it never runs in production.
 if (process.env.DEMO_TOUR === '1' && !config.isProd) app.use(require('./src/routes/tour'));
 app.use(require('./src/routes/messages'));
+app.use(require('./src/routes/reviews'));
 app.use(require('./src/routes/seo'));
 app.use(require('./src/routes/start'));
 app.use(require('./src/routes/team'));

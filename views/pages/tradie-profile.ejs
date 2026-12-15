@@ -15,6 +15,9 @@
 
   <div class="with-side page" style="padding-top:0">
     <div>
+      <% if (reviewLink) { %>
+        <%- include('../partials/review-link', { link: reviewLink.link, qr: reviewLink.qr, business: tradie.business_name }) %>
+      <% } %>
       <% if (tradie.bio) { %>
         <h2 style="font-size:1.4rem">About</h2>
         <p class="prose"><%= tradie.bio %></p>
@@ -39,13 +42,15 @@
 
       <h2 style="font-size:1.4rem">Reviews</h2>
       <% if (!reviews.length) { %>
-        <div class="empty">No reviews yet. Reviews can only be left by customers who've paid for a job through <%= siteName %>.</div>
+        <div class="empty">No reviews yet. Every review on <%= siteName %> is checked by us before it goes up.</div>
       <% } %>
       <% reviews.forEach(r => { %>
         <div class="review">
           <div class="stars-static"><%= '★'.repeat(r.rating) %><span style="color:var(--rule-2)"><%= '★'.repeat(5 - r.rating) %></span></div>
           <strong><%= r.title %></strong>
-          <div class="small muted"><%= r.customer_name.split(' ')[0] %>, <%= r.suburb %> &middot; <%= shortDate(r.created_at) %></div>
+          <div class="small muted"><%= r.customer_name.split(' ')[0] %>, <%= r.suburb %> &middot; <%= shortDate(r.created_at) %>
+            <% if (r.outside) { %><span class="tag outside" title="The customer confirmed their email and we checked the review, but the job wasn't booked or paid through <%= siteName %>.">Job done outside <%= siteName %></span><% } else { %><span class="tag verified" title="Booked and paid through <%= siteName %>">Paid through <%= siteName %></span><% } %>
+          </div>
           <% if (r.comment) { %><p class="prose" style="margin:10px 0 0"><%= r.comment %></p><% } %>
           <% if (r.reply) { %><div class="reply"><strong><%= tradie.business_name %> replied</strong><p><%= r.reply %></p></div><% } %>
         </div>

@@ -70,6 +70,7 @@ function sections() {
       pages: [
         { as: 'visitor', path: '/', label: 'Homepage' },
         { as: 'visitor', path: '/quick-jobs', label: 'Quick jobs' },
+        { as: 'visitor', path: '/review/russo-demo', label: 'The review form a past customer opens from a tradie\'s link' },
         { as: 'visitor', path: '/jobs/new?quick=oven-swap', label: 'Posting a quick job (oven swap)' },
         { as: 'visitor', path: '/jobs/new', label: 'Posting any job (with sign-up on the same form)' },
         { as: 'visitor', path: '/start', label: 'Get started' },
@@ -129,6 +130,8 @@ function sections() {
         ...job(ex.openQuick, 'electrician', 'A quick job, as an electrician'),
         ...job(ex.paid, 'tradie', 'A job someone else won'),
         { as: 'tradie', path: '/dashboard/quotes', label: 'My quotes' },
+        { as: 'tradie', path: '/dashboard/reviews', label: 'Reviews, with your review link and QR code to send past customers' },
+        { as: 'tradie', path: `/tradies/${ex.tradie ? ex.tradie.id : 0}`, label: 'Your own public profile (with the "get reviews" box only you see)' },
         { as: 'tradie', path: '/messages', label: 'Messages' },
         ...(ex.thread ? [{ as: 'tradie', path: `/messages/${ex.thread.job_id}/${ex.thread.tradie_id}`, label: 'A conversation with a customer' }] : []),
         ...job(ex.completedForDan, 'tradie', 'A finished job: rate the customer'),
@@ -154,6 +157,7 @@ function sections() {
       title: 'Admin',
       pages: [
         { as: 'admin', path: '/admin', label: 'Admin: set-up, tradies to approve, jobs, payments, sources, emails' },
+        { as: 'admin', path: '/admin/reviews', label: 'Check reviews: approve or reject, with warning flags and device details' },
         { as: 'admin', path: '/messages', label: 'All conversations (read-only, for disputes)' },
         { as: 'admin', path: '/admin/flyer/tradies', label: 'Printable flyer for tradies' },
         { as: 'admin', path: '/admin/flyer/customers', label: 'Printable flyer for customers' },

@@ -364,6 +364,78 @@ CREATE TABLE IF NOT EXISTS revoked_sessions (
 );
 `);
 
+// Reviews are checked by Tradebench before they go public. Reviews already up stay up.
+addColumn('reviews', 'status', "TEXT NOT NULL DEFAULT 'approved'");
+addColumn('reviews', 'moderated_at', 'TEXT');
+addColumn('reviews', 'moderated_by', 'INTEGER');
+// Each tradie's private "review us" link, for customers from before Tradebench.
+addColumn('tradie_profiles', 'review_code', 'TEXT');
+db.exec(`
+CREATE TABLE IF NOT EXISTS outside_reviews (
+  id                 INTEGER PRIMARY KEY,
+  tradie_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name               TEXT NOT NULL,
+  email              TEXT NOT NULL,
+  suburb             TEXT NOT NULL,
+  work               TEXT NOT NULL,
+  work_when          TEXT NOT NULL,
+  rating             INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment            TEXT NOT NULL,
+  status             TEXT NOT NULL DEFAULT 'unconfirmed' CHECK (status IN ('unconfirmed', 'pending', 'approved', 'rejected')),
+  email_token        TEXT UNIQUE,
+  email_confirmed_at TEXT,
+  reply              TEXT,
+  reply_at           TEXT,
+  moderated_at       TEXT,
+  moderated_by       INTEGER,
+  created_at         TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS outside_reviews_tradie ON outside_reviews(tradie_id, status);
+
+-- What we saw when a review was written, so fake and bot reviews can be spotted (kept 12 months).
+CREATE TABLE IF NOT EXISTS review_signals (
+  id              INTEGER PRIMARY KEY,
+  kind            TEXT NOT NULL CHECK (kind IN ('job', 'outside')),
+  review_id       INTEGER NOT NULL,
+  tradie_id       INTEGER NOT NULL,
+  ip              TEXT,
+  device_id       TEXT,
+  user_agent      TEXT,
+  accept_language TEXT,
+  platform        TEXT,
+  screen          TEXT,
+  timezone        TEXT,
+  touch           INTEGER,
+  automated       INTEGER,
+  fill_ms         INTEGER,
+  flags           TEXT NOT NULL DEFAULT '[]',
+  created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (kind, review_id)
+);
+CREATE INDEX IF NOT EXISTS review_signals_ip ON review_signals(ip);
+CREATE INDEX IF NOT EXISTS review_signals_device ON review_signals(device_id);
+CREATE INDEX IF NOT EXISTS review_signals_tradie ON review_signals(tradie_id);
+
+-- IPs and devices each logged-in person has used (kept 12 months), so a business reviewing itself shows up.
+CREATE TABLE IF NOT EXISTS user_devices (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ip         TEXT NOT NULL,
+  device_id  TEXT NOT NULL DEFAULT '',
+  user_agent TEXT,
+  first_seen TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, ip, device_id)
+);
+CREATE INDEX IF NOT EXISTS user_devices_ip ON user_devices(ip);
+CREATE INDEX IF NOT EXISTS user_devices_device ON user_devices(device_id);
+
+-- Every star rating the public sees: reviews of Tradebench jobs and of outside jobs, once approved.
+CREATE VIEW IF NOT EXISTS public_ratings AS
+  SELECT tradie_id, rating FROM reviews WHERE status = 'approved'
+  UNION ALL
+  SELECT tradie_id, rating FROM outside_reviews WHERE status = 'approved';
+`);
+
 // Indexes for the lookups the site does on every page.
 db.exec(`
 CREATE INDEX IF NOT EXISTS quotes_tradie ON quotes(tradie_id, status);

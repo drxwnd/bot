@@ -1,0 +1,13 @@
+<%- include('../partials/head') %>
+<div class="auth" style="text-align:center">
+  <% if (step === 'email') { %>
+    <h1>Check your email</h1>
+    <p class="muted">We've sent you a link to confirm your review of <%= tradie.business_name %>. Once you click it, we check the review and it goes on their profile, usually within a day.</p>
+    <p class="small muted">Nothing there? Check your spam folder. The link works for 7 days.</p>
+  <% } else { %>
+    <h1>Thanks, that's confirmed</h1>
+    <p class="muted">Your review of <%= tradie.business_name %> is with us. We check every review by hand, and it goes on their profile once it's approved, usually within a day.</p>
+  <% } %>
+  <p style="margin-top:24px"><a class="btn ghost" href="/">Visit <%= siteName %></a></p>
+</div>
+<%- include('../partials/foot') %>

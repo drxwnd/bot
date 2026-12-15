@@ -134,6 +134,12 @@ function safeRun() {
   // Sign-offs whose hold after payment has ended get paid out.
   require('./payments').releaseDue().then((n) => n && console.log(`Released ${n} held payment(s)`)).catch((err) => console.error('Releasing held payments failed:', err));
   try {
+    // Review signals and device logs are kept 12 months.
+    require('./reviewguard').prune();
+  } catch (err) {
+    console.error('Pruning review signals failed:', err);
+  }
+  try {
     const n = run();
     if (n) console.log(`Reminders: sent ${n}`);
   } catch (err) {

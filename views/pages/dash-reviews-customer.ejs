@@ -17,7 +17,7 @@
   <article class="card review-card">
     <div class="rc-top"><span><span class="star"><%= '★'.repeat(r.rating) %></span><span class="star off"><%= '★'.repeat(5 - r.rating) %></span></span><span class="small muted"><%= shortDate(r.created_at) %></span></div>
     <strong><%= r.business_name %></strong>
-    <div class="small muted"><%= r.title %></div>
+    <div class="small muted"><%= r.title %><% if (r.status === 'pending') { %> &middot; <span class="tag pending">Being checked</span><% } else if (r.status === 'rejected') { %> &middot; <span class="tag">Not published</span><% } %></div>
     <% if (r.comment) { %><p class="prose"><%= r.comment %></p><% } %>
     <% if (r.reply) { %><div class="reply"><strong><%= r.business_name %> replied</strong><p><%= r.reply %></p></div><% } %>
   </article>

@@ -226,6 +226,10 @@ test('customer posts, tradie quotes, customer pays and releases', async () => {
   // Review shows on the public profile.
   await customer.get(jobUrl);
   await customer.post(`${jobUrl}/review`, { rating: '5', comment: 'Tidy work, on time.' });
+  // Not public until an admin approves it.
+  res = await browser().get(`/tradies/${tradieId}`);
+  assert.doesNotMatch(res.text, /Tidy work, on time\./);
+  db.prepare("UPDATE reviews SET status = 'approved' WHERE job_id = ?").run(jobId);
   res = await browser().get(`/tradies/${tradieId}`);
   assert.match(res.text, /Tidy work, on time\./);
 

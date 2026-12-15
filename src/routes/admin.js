@@ -7,6 +7,7 @@ const { flash, requireRole } = require('../middleware');
 const { can } = require('../permissions');
 const config = require('../config');
 const QRCode = require('qrcode');
+const guard = require('../reviewguard');
 const { feeFor, money, feeLabel, lastMonths } = require('../helpers');
 
 const router = express.Router();
@@ -126,6 +127,7 @@ function signupMonths() {
 router.get('/', (req, res) => {
   res.render('pages/admin', {
     title: 'Admin',
+    reviewsWaiting: rq.counts.get().waiting,
     users: q.users.get(),
     signups: signupMonths(),
     newestUsers: q.newestUsers.all(),
@@ -172,6 +174,76 @@ router.get('/flyer/:who', async (req, res, next) => {
     money,
     feeLabel,
   });
+});
+
+// ---- Reviews: every review is checked here before it goes public ----
+
+const rq = {
+  jobPending: db.prepare(`
+    SELECT 'job' AS kind, r.id, r.tradie_id, r.rating, r.comment, r.status, r.created_at, r.moderated_at,
+      u.name AS reviewer, u.email, u.created_at AS reviewer_since, 1 AS email_confirmed,
+      j.id AS job_id, j.title AS work, j.suburb, p.business_name
+    FROM reviews r JOIN users u ON u.id = r.customer_id JOIN jobs j ON j.id = r.job_id JOIN tradie_profiles p ON p.user_id = r.tradie_id
+    WHERE r.status = 'pending' ORDER BY r.created_at`),
+  outsidePending: db.prepare(`
+    SELECT 'outside' AS kind, o.id, o.tradie_id, o.rating, o.comment, o.status, o.created_at, o.moderated_at,
+      o.name AS reviewer, o.email, NULL AS reviewer_since, o.email_confirmed_at IS NOT NULL AS email_confirmed,
+      NULL AS job_id, o.work, o.suburb, o.work_when, p.business_name
+    FROM outside_reviews o JOIN tradie_profiles p ON p.user_id = o.tradie_id
+    WHERE o.status IN ('pending', 'unconfirmed') AND o.created_at > datetime('now', '-14 days') ORDER BY o.status = 'unconfirmed', o.created_at`),
+  decided: db.prepare(`
+    SELECT * FROM (
+      SELECT 'job' AS kind, r.id, r.rating, r.status, r.moderated_at, u.name AS reviewer, p.business_name, r.tradie_id
+      FROM reviews r JOIN users u ON u.id = r.customer_id JOIN tradie_profiles p ON p.user_id = r.tradie_id WHERE r.moderated_at IS NOT NULL
+      UNION ALL
+      SELECT 'outside', o.id, o.rating, o.status, o.moderated_at, o.name, p.business_name, o.tradie_id
+      FROM outside_reviews o JOIN tradie_profiles p ON p.user_id = o.tradie_id WHERE o.moderated_at IS NOT NULL
+    ) ORDER BY moderated_at DESC LIMIT 25`),
+  counts: db.prepare(`
+    SELECT (SELECT COUNT(*) FROM reviews WHERE status = 'pending') + (SELECT COUNT(*) FROM outside_reviews WHERE status = 'pending') AS waiting`),
+  setJob: db.prepare("UPDATE reviews SET status = ?, moderated_at = datetime('now'), moderated_by = ? WHERE id = ? AND status = 'pending'"),
+  setOutside: db.prepare("UPDATE outside_reviews SET status = ?, moderated_at = datetime('now'), moderated_by = ? WHERE id = ? AND status IN ('pending', 'unconfirmed')"),
+  outside: db.prepare('SELECT * FROM outside_reviews WHERE id = ?'),
+  job: db.prepare('SELECT * FROM reviews WHERE id = ?'),
+};
+
+router.get('/reviews', (req, res) => {
+  const { whenName } = require('./reviews');
+  const withSignals = (r) => {
+    const s = guard.signals(r.kind, r.id);
+    const flags = s ? s.flags : [];
+    if (!r.email_confirmed) flags.unshift('unconfirmed');
+    return { ...r, signals: s, flags, serious: flags.some((f) => guard.SERIOUS.has(f)), device: s ? guard.deviceName(s.user_agent) : null };
+  };
+  res.render('pages/admin-reviews', {
+    title: 'Check reviews',
+    waiting: [...rq.jobPending.all(), ...rq.outsidePending.all()].map(withSignals).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    decided: rq.decided.all(),
+    FLAGS: { ...guard.FLAGS, unconfirmed: "The reviewer hasn't clicked the link in their confirm email yet" },
+    SERIOUS: guard.SERIOUS,
+    whenName,
+  });
+});
+
+router.post('/reviews/:kind/:id/:action', (req, res, next) => {
+  const { kind, action } = req.params;
+  if (!['job', 'outside'].includes(kind) || !['approve', 'reject'].includes(action)) return next();
+  const id = Number(req.params.id);
+  const status = action === 'approve' ? 'approved' : 'rejected';
+  if (kind === 'outside' && status === 'approved' && rq.outside.get(id)?.status === 'unconfirmed') {
+    flash(req, 'error', "That reviewer hasn't confirmed their email yet, so it can't be approved. You can reject it, or wait for them to confirm.");
+    return res.redirect('/admin/reviews');
+  }
+  const changed = (kind === 'job' ? rq.setJob : rq.setOutside).run(status, req.user.id, id).changes;
+  if (changed && status === 'approved') {
+    // The tradie hears about a review once it's public.
+    if (kind === 'job') notify.reviewReceived(id);
+    else notify.outsideReviewApproved(id);
+    const row = (kind === 'job' ? rq.job : rq.outside).get(id);
+    indexnow.submit(`/tradies/${row.tradie_id}`);
+  }
+  flash(req, 'success', changed ? `Review ${status}.${status === 'approved' ? " It's on their profile now, and we've told the tradie." : ''}` : 'That review was already decided.');
+  res.redirect('/admin/reviews');
 });
 
 router.post('/tradies/:id/:action', (req, res, next) => {

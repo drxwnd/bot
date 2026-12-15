@@ -177,6 +177,13 @@ test('a review emails the tradie', async () => {
   await customer.get(`/jobs/${jobId}`);
   await customer.post(`/jobs/${jobId}/review`, { rating: '4', comment: 'Tidy work, a day late.' });
   await mailer.flush();
+  // The admin is asked to check it; the tradie only hears once it's approved.
+  assert.strictEqual(emails('tia@test.local', 'review_received').length, 0);
+  assert.match(emails('boss@test.local', 'review_to_check')[0].subject, /Review to check: 4★ for Tia Tiling/);
+  const reviewId = one('SELECT id FROM reviews WHERE job_id = ?', jobId).id;
+  await admin.get('/admin/reviews');
+  await admin.post(`/admin/reviews/job/${reviewId}/approve`);
+  await mailer.flush();
   const review = emails('tia@test.local', 'review_received');
   assert.strictEqual(review.length, 1);
   assert.strictEqual(review[0].subject, 'New 4-star review: Regrout the ensuite shower');

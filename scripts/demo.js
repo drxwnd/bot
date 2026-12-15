@@ -371,6 +371,45 @@ const bathroom = work({ title: 'Bathroom wall tiles', client: 'Chris Walker', ad
 hours(bathroom, luca, dayOffset(-21), 480);
 invoice(bathroom, 'RT-0001', 'paid', dayOffset(-20), dayOffset(-6), [['Wall tiling, main bathroom', 1, 2400]]);
 
+// ---- Outside reviews (from Dan's review link) and the admin's review queue ----
+db.prepare("UPDATE tradie_profiles SET review_code = 'russo-demo' WHERE user_id = ?").run(russo);
+const outsideReview = (r) => Number(db.prepare(`
+  INSERT INTO outside_reviews (tradie_id, name, email, suburb, work, work_when, rating, comment, status, email_confirmed_at, moderated_at, created_at)
+  VALUES (@tradie, @name, @email, @suburb, @work, @when, @rating, @comment, @status,
+    CASE WHEN @status != 'unconfirmed' THEN datetime('now', @ago) END,
+    CASE WHEN @status IN ('approved', 'rejected') THEN datetime('now', @ago, '+3 hours') END, datetime('now', @ago))`).run(r).lastInsertRowid);
+const signal = (kind, id, s) => db.prepare(`
+  INSERT INTO review_signals (kind, review_id, tradie_id, ip, device_id, user_agent, accept_language, platform, screen, timezone, touch, automated, fill_ms, flags, created_at)
+  VALUES (@kind, @id, @tradie, @ip, @device, @ua, 'en-AU,en;q=0.9', @platform, @screen, @tz, @touch, @auto, @fill, @flags, datetime('now', @ago))`)
+  .run({ kind, id, tradie: russo, auto: 0, touch: 0, ...s, flags: JSON.stringify(s.flags || []) });
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const HEADLESS = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36';
+const approvedOutside = outsideReview({ tradie: russo, name: 'Karen Walsh', email: 'karen.w@example.com', suburb: 'Inglewood', work: 'Retiled the ensuite floor', when: 'year', rating: 5, status: 'approved', ago: '-40 days',
+  comment: "Dan retiled our ensuite floor last year before Tradebench existed. Still perfect, not a single cracked tile, and he talked us out of a full redo that we didn't need." });
+signal('outside', approvedOutside, { ip: '120.21.84.17', device: 'k8RmVn2pQx7Lw4Ts', ua: IPHONE, platform: 'iOS', screen: '390x844@3', tz: 'Australia/Perth', touch: 5, fill: 142000, ago: '-40 days' });
+const genuine = outsideReview({ tradie: russo, name: 'Peter Lindqvist', email: 'p.lindqvist@example.com', suburb: 'Maylands', work: 'Waterproofed and tiled a laundry', when: 'quarter', rating: 4, status: 'pending', ago: '-5 hours',
+  comment: "Good work and fair price. Took an extra day because the old screed had to come up, but he showed us why before doing it. Laundry looks great." });
+signal('outside', genuine, { ip: '101.188.42.230', device: 'Qp4zT8sLm2Vb9Xc1', ua: WINDOWS, platform: 'Windows', screen: '1920x1080@1', tz: 'Australia/Perth', fill: 96000, ago: '-5 hours' });
+const fishy = outsideReview({ tradie: russo, name: 'Mark Jones', email: 'mark.j1987@example.com', suburb: 'Perth', work: 'Bathroom', when: 'month', rating: 5, status: 'pending', ago: '-2 hours',
+  comment: 'Best tiler in Perth!!! Amazing work, amazing price, highly recommend Russo Tiling to everyone. 10/10.' });
+signal('outside', fishy, { ip: '203.45.112.9', device: 'DanPhone00000001', ua: IPHONE, platform: 'iOS', screen: '390x844@3', tz: 'Australia/Perth', touch: 5, fill: 21000, ago: '-2 hours', flags: ['tradie_device', 'tradie_ip', 'fast'] });
+const bot = outsideReview({ tradie: russo, name: 'Jessica', email: 'jess4821@mailinator.com', suburb: 'Sydney', work: 'Tiles', when: 'month', rating: 5, status: 'pending', ago: '-1 hours',
+  comment: 'Very professional service and great communication throughout the project. Would recommend.' });
+signal('outside', bot, { ip: '45.133.1.77', device: 'Zx9Yw8Vu7Ts6Rq5P', ua: HEADLESS, platform: 'Linux x86_64', screen: null, tz: null, auto: 1, fill: 1400, ago: '-1 hours', flags: ['automated', 'bot_ua', 'no_js', 'fast', 'throwaway_email'] });
+outsideReview({ tradie: russo, name: 'Alan Pierce', email: 'alan.pierce@example.com', suburb: 'Bayswater', work: 'Regrouted a shower', when: 'quarter', rating: 5, status: 'unconfirmed', ago: '-20 minutes',
+  comment: 'Regrouted our shower recess in a day. Tidy, quiet, and the price was what he quoted.' });
+// Dan's phone, as seen when he logs in (so the "same device as the tradie" flag above makes sense).
+db.prepare("INSERT OR IGNORE INTO user_devices (user_id, ip, device_id, user_agent) VALUES (?, '203.45.112.9', 'DanPhone00000001', ?)").run(russo, IPHONE);
+// One review of a Tradebench job waiting to be checked too.
+const waitingJob = db.prepare(`SELECT r.id FROM reviews r ORDER BY r.id DESC LIMIT 1`).get();
+if (waitingJob) {
+  db.prepare("UPDATE reviews SET status = 'pending' WHERE id = ?").run(waitingJob.id);
+  db.prepare(`INSERT INTO review_signals (kind, review_id, tradie_id, ip, device_id, user_agent, accept_language, platform, screen, timezone, touch, fill_ms, flags)
+    SELECT 'job', id, tradie_id, '58.96.12.201', 'Hn3Kd8Pq1Ws5Ty7U', ?, 'en-AU', 'macOS', '1512x982@2', 'Australia/Perth', 0, 74000, '[]' FROM reviews WHERE id = ?`)
+    .run('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15', waitingJob.id);
+}
+
 // ---- Messages and customer ratings ----
 const msg = (jobId, tradieId, senderId, side, body, hoursAgo, read = true) => db.prepare(`
   INSERT INTO messages (job_id, tradie_id, sender_id, from_side, body, created_at, read_at)

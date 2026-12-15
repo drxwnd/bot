@@ -55,6 +55,8 @@ function logIn(req, userId) {
   req.session.sk = keyFor.get(userId).session_key;
   req.session.sid = crypto.randomBytes(16).toString('hex');
   req.session.csrf = crypto.randomBytes(24).toString('hex');
+  // Remember this IP and device for this person (to spot a business reviewing itself).
+  require('./reviewguard').recordDevice(req, userId);
 }
 
 // Log out just this session. The cookie is cleared, and its id is remembered until the cookie

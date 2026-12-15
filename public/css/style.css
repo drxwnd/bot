@@ -588,6 +588,11 @@ main {
 .page {
   padding: 48px 0 80px;
 }
+/* A page that is also the wrap keeps the wrap's side padding. */
+.wrap.page {
+  padding-left: 24px;
+  padding-right: 24px;
+}
 
 .page-head {
   padding: 48px 0 32px;
@@ -4224,3 +4229,22 @@ aside .row {
   gap: 12px;
   margin-top: 10px;
 }
+
+/* ---- Outside reviews ---- */
+.review-outside { max-width: 620px; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.review-link { display: flex; gap: 24px; align-items: center; margin: 0 0 28px; }
+.review-link .rl-main { flex: 1; min-width: 0; }
+.review-link .rl-qr { width: 120px; flex: none; text-align: center; }
+.review-link .rl-qr svg { width: 120px; height: 120px; display: block; margin-bottom: 4px; }
+@media (max-width: 600px) { .review-link .rl-qr { display: none; } }
+.tag.outside { background: #eef1f6; color: #3c4a63; }
+.tag.flag { background: #fbe9e4; color: #9b2c12; }
+.tag.flag.mild { background: #fbf3df; color: #7a5a12; }
+.mod-card { border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px; margin-bottom: 18px; background: #fff; }
+.mod-card.serious { border-color: #e7a38e; box-shadow: inset 4px 0 0 #c8461b; }
+.mod-card .mod-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+.mod-card .mod-flags { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.mod-card .mod-sig { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; font-size: .82rem; color: var(--muted); margin: 10px 0 14px; }
+.mod-card .mod-sig b { color: var(--ink); font-weight: 600; display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+.mod-card .mod-sig span { overflow-wrap: anywhere; }

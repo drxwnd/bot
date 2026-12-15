@@ -1,0 +1,16 @@
+<%# A tradie's own review link, with ways to send it. Needs: link, business, qr (SVG string or null). %>
+<div class="review-link box">
+  <div class="rl-main">
+    <strong>Get reviews from past customers</strong>
+    <p class="small muted" style="margin:4px 0 12px">Send this link to anyone you've done work for, even before <%= siteName %>. We confirm their email and check each review before it goes on your profile.</p>
+    <div class="copy-row">
+      <input type="text" value="<%= link %>" readonly data-copy aria-label="Your review link">
+      <button type="button" class="btn small" data-copy-btn>Copy link</button>
+    </div>
+    <div class="actions" style="margin-top:10px">
+      <a class="btn ghost small" href="sms:?&body=<%= encodeURIComponent(`Hi, it's ${business}. If you were happy with the work, would you mind leaving us a quick review? ${link}`) %>">Text it</a>
+      <a class="btn ghost small" href="mailto:?subject=<%= encodeURIComponent(`Would you review ${business}?`) %>&body=<%= encodeURIComponent(`Hi,\n\nThanks again for having us. If you were happy with the work, would you mind leaving a quick review? It takes about a minute:\n\n${link}\n\nThanks,\n${business}`) %>">Email it</a>
+    </div>
+  </div>
+  <% if (qr) { %><div class="rl-qr" title="Scan to review"><%- qr %><span class="small muted">Scan to review</span></div><% } %>
+</div>

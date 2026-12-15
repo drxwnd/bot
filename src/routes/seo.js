@@ -23,8 +23,8 @@ const q = {
     ORDER BY created_at DESC LIMIT 10`),
   tradies: db.prepare(`
     SELECT u.id, p.business_name, p.trades, p.years_trading,
-      (SELECT ROUND(AVG(rating), 1) FROM reviews WHERE tradie_id = u.id) AS rating,
-      (SELECT COUNT(*) FROM reviews WHERE tradie_id = u.id) AS review_count
+      (SELECT ROUND(AVG(rating), 1) FROM public_ratings WHERE tradie_id = u.id) AS rating,
+      (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = u.id) AS review_count
     FROM tradie_profiles p JOIN users u ON u.id = p.user_id
     WHERE p.status = 'approved'
       AND (@trade IS NULL OR (',' || p.trades || ',') LIKE ('%,' || @trade || ',%'))
@@ -47,7 +47,7 @@ const q = {
     ORDER BY p.amount_cents`),
   profiles: db.prepare(`
     SELECT u.id, p.trades, p.regions, COALESCE(MAX(r.created_at), p.approved_at) AS updated
-    FROM tradie_profiles p JOIN users u ON u.id = p.user_id LEFT JOIN reviews r ON r.tradie_id = u.id
+    FROM tradie_profiles p JOIN users u ON u.id = p.user_id LEFT JOIN reviews r ON r.tradie_id = u.id AND r.status = 'approved'
     WHERE p.status = 'approved' GROUP BY u.id`),
 };
 

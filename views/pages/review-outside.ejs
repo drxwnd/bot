@@ -1,0 +1,74 @@
+<%- include('../partials/head') %>
+<div class="auth review-outside">
+  <div class="profile-head" style="margin-bottom:18px">
+    <% if (tradie.logo) { %><img class="initials logo-img" src="/uploads/<%= thumb(tradie.logo) %>" alt="" width="56" height="56"><% } else { %><div class="initials"><%= tradie.business_name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') %></div><% } %>
+    <div>
+      <span class="small muted">Leave a review for</span>
+      <h1 style="margin:0"><%= tradie.business_name %></h1>
+    </div>
+  </div>
+
+  <% if (own) { %>
+    <div class="notice">This is your own review link, so there's no form for you here. Send it to past customers:</div>
+    <%- include('../partials/review-link', { link, business: tradie.business_name, qr: null }) %>
+  <% } else { %>
+    <p class="muted">Had work done by <%= tradie.business_name %>, even if it wasn't booked through <%= siteName %>? Tell other customers how it went. We confirm your email and check every review before it goes on their profile.</p>
+
+    <% if (error) { %><div class="notice error"><%= error %></div><% } %>
+
+    <form method="post" action="/review/<%= tradie.review_code %>" data-signals>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="sig_screen"><input type="hidden" name="sig_tz"><input type="hidden" name="sig_touch"><input type="hidden" name="sig_platform"><input type="hidden" name="sig_auto">
+      <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+
+      <div class="field">
+        <span class="label">Your rating</span>
+        <div class="stars">
+          <% for (let i = 5; i >= 1; i--) { %>
+            <input type="radio" id="or<%= i %>" name="rating" value="<%= i %>" required <%= values.rating === i ? 'checked' : '' %>><label for="or<%= i %>" title="<%= i %> star<%= i > 1 ? 's' : '' %>">★</label>
+          <% } %>
+        </div>
+      </div>
+      <div class="field">
+        <label for="comment">How did it go?</label>
+        <textarea id="comment" name="comment" minlength="20" maxlength="2000" required style="min-height:120px" placeholder="Were they on time? Tidy? Was the price what they said? Would you use them again?"><%= values.comment || '' %></textarea>
+      </div>
+      <div class="split" style="gap:16px">
+        <div class="field">
+          <label for="work">What work did they do?</label>
+          <input id="work" name="work" type="text" maxlength="120" required placeholder="e.g. Regrouted the shower" value="<%= values.work || '' %>">
+        </div>
+        <div class="field">
+          <label for="work_when">When?</label>
+          <select id="work_when" name="work_when" required>
+            <option value="">Pick one</option>
+            <% WHEN.forEach(([slug, name]) => { %><option value="<%= slug %>" <%= values.work_when === slug ? 'selected' : '' %>><%= name %></option><% }) %>
+          </select>
+        </div>
+      </div>
+      <div class="split" style="gap:16px">
+        <div class="field">
+          <label for="name">Your name</label>
+          <input id="name" name="name" type="text" autocomplete="name" maxlength="60" required value="<%= values.name || '' %>">
+          <span class="hint">Only your first name is shown.</span>
+        </div>
+        <div class="field">
+          <label for="suburb">Suburb or town</label>
+          <input id="suburb" name="suburb" type="text" maxlength="60" required value="<%= values.suburb || '' %>">
+        </div>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required value="<%= values.email || '' %>">
+        <span class="hint">We send you one email to confirm the review. It's never shown or shared.</span>
+      </div>
+      <label class="check-row" style="margin:6px 0 20px">
+        <input type="checkbox" name="honest" value="1" required>
+        <span>This is my own honest experience as their customer. I'm not related to, working for, or being paid by this business.</span>
+      </label>
+      <button class="btn">Send review</button>
+      <p class="small muted" style="margin-top:14px">To stop fake reviews we record your IP address and device details with the review. See our <a href="/privacy">privacy page</a>.</p>
+    </form>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

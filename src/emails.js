@@ -195,7 +195,7 @@ const T = {
       lines: [
         `The customer signed off "${job.title}". We've sent your payout to Stripe, and it usually lands in your bank within 2 business days.`,
         { rows: [['Quote', money(payment.amount_cents)], ['Our fee', `−${money(payment.fee_cents)}`], ['Paid out', money(payout)]], total: true },
-        'Good reviews win more work. If they leave one, it shows on your profile straight away.',
+        "Good reviews win more work. If they leave one, it goes on your profile once we've checked it.",
       ],
       button: { label: 'View the job', href: url(`/jobs/${job.id}`) },
     }),
@@ -434,6 +434,40 @@ const T = {
           : "A quick hello goes a long way early on. Ask what they need done.",
       ],
       button: { label: 'Open admin', href: url('/admin#users') },
+    }),
+
+  reviewConfirm: (name, business, link) =>
+    layout({
+      subject: `Confirm your review of ${business}`,
+      heading: 'One click to confirm your review',
+      lines: [
+        `Hi ${name}, thanks for reviewing ${business}. Confirm it's really you and we'll check it, then it goes on their ${config.siteName} profile.`,
+        "If you didn't write a review, ignore this email and nothing will be posted.",
+      ],
+      button: { label: 'Confirm my review', href: link },
+    }),
+
+  reviewToCheck: (admin, business, rating, from, flagCount) =>
+    layout({
+      subject: `Review to check: ${rating}★ for ${business}${flagCount ? ` (${flagCount} flag${flagCount === 1 ? '' : 's'})` : ''}`,
+      heading: 'A review is waiting for you',
+      lines: [
+        `${'★'.repeat(rating)}${'☆'.repeat(5 - rating)} for ${business}, ${from}.`,
+        flagCount ? `We raised ${flagCount} warning flag${flagCount === 1 ? '' : 's'} on it. Have a look before approving.` : 'No warning flags. It still needs your OK before it goes public.',
+      ],
+      button: { label: 'Check reviews', href: url('/admin/reviews') },
+    }),
+
+  outsideReviewApproved: (tradie, review) =>
+    layout({
+      subject: `New ${review.rating}-star review on your profile`,
+      heading: `${review.name.split(' ')[0]} left you a ${review.rating}-star review`,
+      lines: [
+        `${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)} for "${review.work}" in ${review.suburb}.`,
+        `"${review.comment.length > 500 ? review.comment.slice(0, 500) + '…' : review.comment}"`,
+        "We've checked it and it's on your public profile now. You can post one reply, which shows under the review.",
+      ],
+      button: { label: 'See your reviews', href: url('/dashboard/reviews') },
     }),
 
   adminAlert: (admin, text) =>

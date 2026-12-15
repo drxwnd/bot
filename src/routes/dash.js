@@ -16,6 +16,8 @@ const config = require('../config');
 const twostep = require('../twostep');
 const verification = require('../verification');
 const accounts = require('../accounts');
+const QRCode = require('qrcode');
+const reviewRoutes = require('./reviews');
 
 const router = express.Router();
 
@@ -53,12 +55,20 @@ const q = {
     FROM payments p JOIN quotes q ON q.id = p.quote_id
     WHERE q.tradie_id = ? AND p.status = 'released' AND p.released_at >= date('now', 'start of month', '-11 months')
     GROUP BY month`),
+  // Approved reviews, of Tradebench jobs and of outside work. Ones we're still checking aren't shown.
   reviewsFor: db.prepare(`
-    SELECT r.*, j.title, j.suburb, u.name AS customer_name FROM reviews r
+    SELECT 0 AS outside, r.id, r.rating, r.comment, r.reply, r.created_at, j.title, j.suburb, u.name AS customer_name FROM reviews r
     JOIN jobs j ON j.id = r.job_id JOIN users u ON u.id = r.customer_id
-    WHERE r.tradie_id = ? ORDER BY r.created_at DESC`),
-  review: db.prepare('SELECT * FROM reviews WHERE id = ? AND tradie_id = ?'),
+    WHERE r.tradie_id = @id AND r.status = 'approved'
+    UNION ALL
+    SELECT 1, o.id, o.rating, o.comment, o.reply, COALESCE(o.moderated_at, o.created_at), o.work, o.suburb, o.name FROM outside_reviews o
+    WHERE o.tradie_id = @id AND o.status = 'approved'
+    ORDER BY 6 DESC`),
+  reviewsWaiting: db.prepare("SELECT (SELECT COUNT(*) FROM reviews WHERE tradie_id = @id AND status = 'pending') + (SELECT COUNT(*) FROM outside_reviews WHERE tradie_id = @id AND status IN ('unconfirmed', 'pending')) AS n"),
+  review: db.prepare("SELECT * FROM reviews WHERE id = ? AND tradie_id = ? AND status = 'approved'"),
   reply: db.prepare("UPDATE reviews SET reply = ?, reply_at = datetime('now') WHERE id = ?"),
+  outsideReview: db.prepare("SELECT * FROM outside_reviews WHERE id = ? AND tradie_id = ? AND status = 'approved'"),
+  outsideReply: db.prepare("UPDATE outside_reviews SET reply = ?, reply_at = datetime('now') WHERE id = ?"),
 
   // ---- Customer ----
   customerJobs: db.prepare(`
@@ -125,7 +135,7 @@ function tradieContext(req) {
   const quotes = q.tradieQuotes.all(id).map((qt) => ({ ...qt, state: quoteState(qt) }));
   const decided = quotes.filter((qt) => qt.state.key !== 'open');
   const won = quotes.filter((qt) => qt.state.key === 'won');
-  const reviews = q.reviewsFor.all(id);
+  const reviews = q.reviewsFor.all({ id });
   return {
     profile,
     quotes,
@@ -265,18 +275,28 @@ router.get('/dashboard/reviews', requireLogin, (req, res, next) => {
     });
   }
   if (req.user.role !== 'tradie' || !can(req, 'quote')) return next();
-  res.render('pages/dash-reviews', { title: 'Reviews', dashNav: 'reviews', ...tradieContext(req) });
+  const link = reviewRoutes.reviewUrl(req.account.ownerId);
+  QRCode.toString(link, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1c1b18', light: '#0000' } }).then((qr) => {
+    res.render('pages/dash-reviews', {
+      title: 'Reviews',
+      dashNav: 'reviews',
+      ...tradieContext(req),
+      waiting: q.reviewsWaiting.get({ id: req.account.ownerId }).n,
+      reviewLink: can(req, 'profile') && req.user.profile && req.user.profile.status === 'approved' ? { link, qr } : null,
+    });
+  }, next);
 });
 
-router.post('/dashboard/reviews/:id/reply', ...tradieOnly, requireCan('profile'), (req, res) => {
-  const review = q.review.get(Number(req.params.id), req.account.ownerId);
+router.post(['/dashboard/reviews/:id/reply', '/dashboard/reviews/outside/:id/reply'], ...tradieOnly, requireCan('profile'), (req, res) => {
+  const outside = req.path.includes('/outside/');
+  const review = (outside ? q.outsideReview : q.review).get(Number(req.params.id), req.account.ownerId);
   const reply = String(req.body.reply || '').trim().slice(0, 1000);
   if (hasContactDetails(reply)) {
     flash(req, 'error', 'Leave phone numbers, emails and web links out of your reply. It goes on your public profile.');
     return res.redirect('/dashboard/reviews');
   }
   if (review && reply) {
-    q.reply.run(reply, review.id);
+    (outside ? q.outsideReply : q.reply).run(reply, review.id);
     flash(req, 'success', 'Reply posted. It shows under the review on your public profile.');
   }
   res.redirect('/dashboard/reviews');

@@ -96,10 +96,12 @@
               <h2 style="font-size:1.4rem">Your review</h2>
               <p><span class="stars-static" style="color:var(--accent)"><%= '★'.repeat(review.rating) %><%= '☆'.repeat(5 - review.rating) %></span></p>
               <% if (review.comment) { %><p class="prose"><%= review.comment %></p><% } %>
+              <% if (review.status === 'pending') { %><p class="small muted">We're checking it. It goes on their profile once it's approved, usually within a day.</p><% } else if (review.status === 'rejected') { %><p class="small muted">This review wasn't published. Email us if you'd like to know why.</p><% } %>
             <% } else { %>
               <h2 style="font-size:1.4rem">How did they go?</h2>
-              <form method="post" action="/jobs/<%= job.id %>/review" class="box">
+              <form method="post" action="/jobs/<%= job.id %>/review" class="box" data-signals>
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="hidden" name="sig_screen"><input type="hidden" name="sig_tz"><input type="hidden" name="sig_touch"><input type="hidden" name="sig_platform"><input type="hidden" name="sig_auto">
                 <div class="field">
                   <span class="label">Rating</span>
                   <div class="stars">

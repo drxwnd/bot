@@ -4,6 +4,9 @@ const C = require('../constants');
 const seo = require('../seo');
 const config = require('../config');
 const { feeLabel } = require('../helpers');
+const QRCode = require('qrcode');
+const { can } = require('../permissions');
+const reviewRoutes = require('./reviews');
 
 const router = express.Router();
 
@@ -111,18 +114,29 @@ const tradieById = db.prepare(`
   SELECT u.id, u.name, u.created_at, u.email_verified_at, p.*
   FROM users u JOIN tradie_profiles p ON p.user_id = u.id
   WHERE u.id = ? AND p.status = 'approved'`);
+// Approved reviews only: of Tradebench jobs, and of outside work (sent from the tradie's review link).
 const reviewsFor = db.prepare(`
-  SELECT r.rating, r.comment, r.created_at, r.reply, u.name AS customer_name, j.title, j.suburb
+  SELECT 0 AS outside, r.rating, r.comment, r.created_at, r.reply, u.name AS customer_name, j.title, j.suburb, NULL AS work_when
   FROM reviews r JOIN users u ON u.id = r.customer_id JOIN jobs j ON j.id = r.job_id
-  WHERE r.tradie_id = ? ORDER BY r.created_at DESC`);
+  WHERE r.tradie_id = @id AND r.status = 'approved'
+  UNION ALL
+  SELECT 1, o.rating, o.comment, COALESCE(o.moderated_at, o.created_at), o.reply, o.name, o.work, o.suburb, o.work_when
+  FROM outside_reviews o WHERE o.tradie_id = @id AND o.status = 'approved'
+  ORDER BY 4 DESC`);
 const completedCount = db.prepare(`
   SELECT COUNT(*) AS n FROM jobs j JOIN quotes q ON q.id = j.accepted_quote_id
   WHERE q.tradie_id = ? AND j.status = 'completed'`);
 
-router.get('/tradies/:id', (req, res, next) => {
+router.get('/tradies/:id', async (req, res, next) => {
   const tradie = tradieById.get(Number(req.params.id));
   if (!tradie) return next();
-  const reviews = reviewsFor.all(tradie.id);
+  const reviews = reviewsFor.all({ id: tradie.id });
+  // The tradie (or their team) looking at their own profile gets their review link to send out.
+  let reviewLink = null;
+  if (req.account && req.account.ownerId === tradie.id && can(req, 'profile')) {
+    const link = reviewRoutes.reviewUrl(tradie.id);
+    reviewLink = { link, qr: await QRCode.toString(link, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1c1b18', light: '#0000' } }) };
+  }
   const photos = db.prepare('SELECT filename, caption FROM tradie_photos WHERE user_id = ? ORDER BY id DESC LIMIT 24').all(tradie.id);
   const avg = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : null;
   const trades = tradie.trades.split(',').map((s) => C.tradeName[s]).filter(Boolean);
@@ -155,6 +169,7 @@ router.get('/tradies/:id', (req, res, next) => {
     jsonld: [business],
     tradie,
     reviews,
+    reviewLink,
     avg,
     completed: completedCount.get(tradie.id).n,
   });

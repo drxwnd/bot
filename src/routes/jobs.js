@@ -6,6 +6,7 @@ const C = require('../constants');
 const payments = require('../payments');
 const uploads = require('../uploads');
 const notify = require('../notify');
+const guard = require('../reviewguard');
 const { perthDate, parseDollars, money, hasContactDetails, oneLine, quoteVersion } = require('../helpers');
 const { limit } = require('../ratelimit');
 const accounts = require('../accounts');
@@ -78,8 +79,8 @@ const q = {
   quotesForJob: db.prepare(`
     SELECT q.*, u.name AS tradie_name, u.email AS tradie_email, u.phone AS tradie_phone, u.email_verified_at AS tradie_verified,
       p.business_name, p.licence_no, p.years_trading, p.insurer,
-      (SELECT ROUND(AVG(rating), 1) FROM reviews WHERE tradie_id = q.tradie_id) AS rating,
-      (SELECT COUNT(*) FROM reviews WHERE tradie_id = q.tradie_id) AS review_count
+      (SELECT ROUND(AVG(rating), 1) FROM public_ratings WHERE tradie_id = q.tradie_id) AS rating,
+      (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = q.tradie_id) AS review_count
     FROM quotes q JOIN users u ON u.id = q.tradie_id JOIN tradie_profiles p ON p.user_id = q.tradie_id
     WHERE q.job_id = ? AND q.status != 'withdrawn' ORDER BY q.amount_cents ASC`),
   quote: db.prepare('SELECT * FROM quotes WHERE id = ?'),
@@ -105,7 +106,7 @@ const q = {
   customerRating: db.prepare('SELECT ROUND(AVG(rating), 1) AS rating, COUNT(*) AS n FROM customer_reviews WHERE customer_id = ?'),
   customerNotes: db.prepare("SELECT rating, comment, created_at FROM customer_reviews WHERE customer_id = ? AND comment IS NOT NULL AND comment != '' ORDER BY id DESC LIMIT 3"),
   insertReview: db.prepare(
-    'INSERT INTO reviews (job_id, tradie_id, customer_id, rating, comment) VALUES (?, ?, ?, ?, ?)',
+    "INSERT INTO reviews (job_id, tradie_id, customer_id, rating, comment, status) VALUES (?, ?, ?, ?, ?, 'pending')",
   ),
 };
 
@@ -345,6 +346,8 @@ router.get('/jobs/:id', loadJob, (req, res) => {
 
   // Only open jobs are useful to searchers. Awarded, paid or closed ones drop out of the index.
   if (job.status !== 'open') res.locals.robots = 'noindex, nofollow';
+  // The review form is on the page: note when, to tell how long it took to fill in.
+  if (job.status === 'completed' && isOwner) req.session.reviewFormAt = Date.now();
   const crumbs = [
     { name: 'Home', path: '/' },
     { name: 'Jobs', path: '/jobs' },
@@ -622,9 +625,12 @@ router.post('/jobs/:id/review', requireLogin, loadJob, ownsJob, (req, res) => {
     return res.redirect(`/jobs/${job.id}#review`);
   }
   const quote = q.quote.get(job.accepted_quote_id);
-  const reviewId = q.insertReview.run(job.id, quote.tradie_id, job.customer_id, rating, comment).lastInsertRowid;
-  notify.reviewReceived(reviewId);
-  flash(req, 'success', 'Thanks, your review is up.');
+  const reviewId = Number(q.insertReview.run(job.id, quote.tradie_id, job.customer_id, rating, comment).lastInsertRowid);
+  // Checked by an admin before it goes public; the tradie is told once it's approved.
+  const flags = guard.check(req, 'job', reviewId, quote.tradie_id, { commentLength: (comment || '').length, fillStartedAt: req.session.reviewFormAt });
+  const business = db.prepare('SELECT business_name FROM tradie_profiles WHERE user_id = ?').get(quote.tradie_id);
+  notify.reviewToCheck(business ? business.business_name : 'a tradie', rating, `for job ${job.id} ("${job.title}")`, flags.length);
+  flash(req, 'success', "Thanks for the review. We check every review before it goes public, so it'll show on their profile within a day.");
   res.redirect(`/jobs/${job.id}`);
 });
 

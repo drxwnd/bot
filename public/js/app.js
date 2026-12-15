@@ -202,3 +202,19 @@ document.querySelectorAll('input[type=file][data-preview]').forEach(function (in
   input.addEventListener('input', filter);
   filter();
 })();
+
+// Review forms: send what the browser knows (screen, time zone, touch, whether it's automated)
+// so fake and bot reviews can be spotted when an admin checks them.
+document.querySelectorAll('form[data-signals]').forEach(function (form) {
+  function set(name, value) {
+    var el = form.querySelector('[name="' + name + '"]');
+    if (el) el.value = value;
+  }
+  try {
+    set('sig_screen', screen.width + 'x' + screen.height + '@' + (window.devicePixelRatio || 1));
+    set('sig_tz', Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+    set('sig_touch', navigator.maxTouchPoints || 0);
+    set('sig_platform', (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+    set('sig_auto', navigator.webdriver ? '1' : '0');
+  } catch (e) {}
+});
