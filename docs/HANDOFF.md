@@ -47,6 +47,11 @@ Tradebench is a Perth/WA marketplace for repair, maintenance and building jobs: 
 
 ## What was done recently
 
+- 15 Dec 2026: **every review is checked by an admin** (Admin › Reviews) before it goes public. Tradies have a private review link (`/review/<code>`, with QR, Text and Email buttons) for customers from before Tradebench; those reviews need an email confirm and show as "Job done outside Tradebench". `src/reviewguard.js` records IP, a device-id cookie (`tbd`), browser, screen, time zone and fill time, and raises flags (same device/IP as the tradie's own logins, bots, repeats, throwaway emails). Signals and device logs are deleted after 12 months. Privacy and terms updated. Tests in `test/outside-reviews.test.js`.
+- 13 to 15 Dec 2026: messages between customers and tradies (contact details blocked until paid), tradies rating customers (only other tradies see it), "Open to offers" budgets, a second Stripe webhook secret for connected-account events (`STRIPE_CONNECT_WEBHOOK_SECRET`, optional).
+- Test-run checklist for the money trail: `docs/TEST_RUN.md`.
+- Marketing media (not in the repo, on D:): `D:\Tradebench media\` has the walkthrough video, the ad (vertical video + two stills, wording in `ad\AD_COPY.md`) and the scripts that render them from the demo tour (`tools\`, needs the tour server on :3000).
+
 - Email gaps filled (after 7279e75): founder alerts (every sign-up; every new job with matched-tradie count and "0 MATCHES"; no-quotes alert at 24h, or 4h with no match; unpaid accepted quote at 3 days), "updated their quote" emails, job-closed emails to quoting tradies, review-received emails, pay reminder at 1 day, confirm-email reminders for tradies at 1 and 3 days, and List-Unsubscribe one-click headers. Tests in `test/emails.test.js`.
 
 - Pre-launch fixes, Dockerfile build fix, domain/email/search setup (commits up to 8dd4ca8).
