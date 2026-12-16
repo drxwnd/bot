@@ -1,0 +1,34 @@
+<%- include('../partials/head') %>
+<div class="quiz">
+  <div class="quiz-top">
+    <span></span>
+    <span class="quiz-count"><%= progress.at %> of <%= progress.total %></span>
+  </div>
+  <div class="quiz-bar"><span style="width:<%= Math.round((progress.at / progress.total) * 100) %>%"></span></div>
+  <div class="quiz-body verify-step" data-verify-poll="/start/verify/status">
+    <div class="verify-icon" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="56" height="56"><rect x="5" y="11" width="38" height="27" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M7 14l17 13 17-13" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
+    </div>
+    <h1>Check your email</h1>
+    <p class="quiz-sub">We've sent a link to <strong><%= email %></strong>. Open it to confirm your email. This page moves on by itself once you have.</p>
+
+    <% if (inbox) { %>
+      <a class="btn accent big block" href="<%= inbox %>" target="_blank" rel="noopener">Open my inbox</a>
+    <% } %>
+
+    <p class="verify-wait" aria-live="polite"><span class="verify-dot" aria-hidden="true"></span>Waiting for you to open the link…</p>
+
+    <ul class="next-list small">
+      <li><strong>Why we ask:</strong> it proves the account is really yours, and we can't approve you to quote until it's confirmed.</li>
+      <li><strong>Can't see it?</strong> It comes from support@trade-bench.com. Check your junk or promotions folder.</li>
+    </ul>
+
+    <form method="post" action="/start/verify/resend" style="margin-top:8px">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn block">Send it again</button>
+    </form>
+
+    <p class="verify-skip"><a href="/start/verify/skip">Skip for now</a><span class="small muted">You can confirm it later from your dashboard.</span></p>
+  </div>
+</div>
+<%- include('../partials/foot') %>

@@ -91,7 +91,7 @@ const link = (to, re) => {
 };
 
 async function signup(b, as, name, email) {
-  await b.get('/signup' + (as === 'tradie' ? '?as=tradie' : ''));
+  await b.get('/signup'); // for the form token (tradies post the same form)
   await b.post('/signup', { as, name, email, phone: '0400 123 456', password: 'longpassword' });
   await mailer.flush();
   const confirm = link(email, /https?:\/\/\S+\/verify-email\/[A-Za-z0-9_-]+/);
@@ -248,7 +248,7 @@ test('reminders: unpaid accepted quotes, no quotes, unconfirmed tradie emails', 
 
   // A tradie who never confirmed their email gets a fresh link at 1 day and again at 3 days.
   const slow = browser();
-  await slow.get('/signup?as=tradie');
+  await slow.get('/signup');
   await slow.post('/signup', { as: 'tradie', name: 'Sam', email: 'sam@test.local', phone: '0400 123 456', password: 'longpassword' });
   db.prepare("UPDATE email_verifications SET expires_at = datetime('now', '-1 hour')").run(); // so the hourly cap doesn't apply
   db.prepare("UPDATE users SET created_at = datetime('now', '-25 hours') WHERE email = 'sam@test.local'").run();
@@ -263,7 +263,7 @@ test('reminders: unpaid accepted quotes, no quotes, unconfirmed tradie emails', 
 
   // Someone already 4 days in when this first runs gets one reminder, not two.
   const late = browser();
-  await late.get('/signup?as=tradie');
+  await late.get('/signup');
   await late.post('/signup', { as: 'tradie', name: 'Lou', email: 'lou@test.local', phone: '0400 123 456', password: 'longpassword' });
   db.prepare("UPDATE users SET created_at = datetime('now', '-4 days') WHERE email = 'lou@test.local'").run();
   reminders.run();

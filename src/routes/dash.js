@@ -16,6 +16,7 @@ const config = require('../config');
 const twostep = require('../twostep');
 const verification = require('../verification');
 const accounts = require('../accounts');
+const passwords = require('../passwords');
 const QRCode = require('qrcode');
 const reviewRoutes = require('./reviews');
 
@@ -469,9 +470,10 @@ router.post('/dashboard/account/password', requireLogin, passwordLimit, async (r
   const me = q.user.get(req.user.id);
   const current = String(req.body.current || '');
   const next = String(req.body.password || '');
+  let weak;
   if (!(await bcrypt.compare(current, me.password_hash))) flash(req, 'error', "Your current password isn't right.");
-  else if (next.length < 8) flash(req, 'error', 'Use at least 8 characters for the new password.');
-  else if (next.length > 200) flash(req, 'error', 'Use 200 characters or fewer.');
+  else if (next === current) flash(req, 'error', 'Pick a new password that is different from your current one.');
+  else if ((weak = await passwords.problem(next, { email: me.email, name: me.name }))) flash(req, 'error', weak);
   else {
     q.setPassword.run(await bcrypt.hash(next, 11), me.id);
     // A reset link sent before the change would otherwise still let someone set a new password.

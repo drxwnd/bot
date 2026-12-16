@@ -11,7 +11,10 @@
       <label for="sector">Type</label>
       <select id="sector" name="sector">
         <option value="">All work</option>
-        <% SECTORS.forEach(s => { %><option value="<%= s.slug %>" <%= sector === s.slug ? 'selected' : '' %>><%= s.name %></option><% }) %>
+        <% SECTOR_GROUPS.forEach(g => { const kinds = sectorsIn(g.slug); %>
+          <% if (kinds.length === 1) { %><option value="<%= kinds[0].slug %>" <%= sector === kinds[0].slug ? 'selected' : '' %>><%= g.name %></option>
+          <% } else { %><optgroup label="<%= g.name %>"><% kinds.forEach(s => { %><option value="<%= s.slug %>" <%= sector === s.slug ? 'selected' : '' %>><%= s.name %></option><% }) %></optgroup><% } %>
+        <% }) %>
       </select>
     </div>
     <div class="field">

@@ -1595,11 +1595,54 @@ td form {
   text-transform: uppercase;
 }
 
-/* Sector picker on the job form */
+/* Sector picker on the job form: Residential on its own, Commercial split into its kinds. */
 .sector-pick {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1.6fr;
   gap: 8px;
+  align-items: start;
+}
+
+fieldset.sector-group {
+  margin: 0;
+  padding: 12px;
+  min-width: 0;
+  background: var(--white);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+fieldset.sector-group legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+fieldset.sector-group:has(input:checked) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.sector-pick .sector-kind {
+  clear: both;
+  padding: 9px 10px;
+  margin-top: 6px;
+  border-color: var(--rule);
+}
+
+.sector-pick .sector-kind b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sector-pick .sector-kind:has(input:checked) {
+  box-shadow: none;
+  border-color: var(--accent);
+  background: var(--paper, #faf9f6);
 }
 
 .sector-pick label {
@@ -1646,7 +1689,8 @@ td form {
 }
 
 form:has(input[name='sector'][value='hotels']:checked) .sector-extra-hotels,
-form:has(input[name='sector'][value='mining']:checked) .sector-extra-mining {
+form:has(input[name='sector'][value='mining']:checked) .sector-extra-mining,
+form:has(input[name='sector'][value='commercial']:checked) .sector-extra-commercial {
   display: block;
 }
 
@@ -4248,3 +4292,222 @@ aside .row {
 .mod-card .mod-sig { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; font-size: .82rem; color: var(--muted); margin: 10px 0 14px; }
 .mod-card .mod-sig b { color: var(--ink); font-weight: 600; display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
 .mod-card .mod-sig span { overflow-wrap: anywhere; }
+
+/* Password box: Show button and strength meter (public/js/app.js) */
+.pw-wrap {
+  position: relative;
+}
+
+.pw-wrap input {
+  padding-right: 64px;
+}
+
+.pw-show {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r);
+  cursor: pointer;
+}
+
+.pw-show:hover,
+.pw-show:focus-visible {
+  background: var(--rule);
+}
+
+.pw-meter {
+  margin-top: 8px;
+}
+
+.pw-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.pw-bars i {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--rule-2);
+  transition: background 0.2s ease;
+}
+
+.pw-say {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+.pw-meter[data-score='0'] .pw-bars i:nth-child(-n + 1) { background: #c2410c; }
+.pw-meter[data-score='1'] .pw-bars i:nth-child(-n + 1) { background: #d97706; }
+.pw-meter[data-score='2'] .pw-bars i:nth-child(-n + 2) { background: #65a30d; }
+.pw-meter[data-score='3'] .pw-bars i:nth-child(-n + 3) { background: #15803d; }
+.pw-meter[data-score='4'] .pw-bars i { background: #166534; }
+.pw-meter[data-score='0'] strong { color: #c2410c; }
+
+/* Welcome moment after signing up: the screen clears to the site. CSS only, gone in about 2s. */
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+  animation: welcome-out 0.7s cubic-bezier(0.7, 0, 0.3, 1) 1.5s forwards;
+}
+
+.welcome-in {
+  animation: welcome-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.welcome-mark {
+  display: inline-block;
+  margin-bottom: 18px;
+  animation: welcome-pop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) 0.05s both;
+}
+
+.welcome-mark svg {
+  width: 56px;
+  height: 56px;
+}
+
+.welcome-title {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.welcome-sub {
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.7);
+  animation: welcome-rise 0.6s ease 0.25s both;
+}
+
+@keyframes welcome-pop {
+  from { transform: scale(0.4) rotate(-20deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes welcome-rise {
+  from { transform: translateY(14px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes welcome-out {
+  to { transform: translateY(-100%); visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome,
+  .welcome-in,
+  .welcome-mark,
+  .welcome-sub {
+    animation-duration: 0.01s;
+  }
+  .welcome {
+    animation: welcome-fade 0.3s ease 1.2s forwards;
+  }
+  @keyframes welcome-fade {
+    to { opacity: 0; visibility: hidden; }
+  }
+}
+
+.quiz-group span {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+/* "What's your trade?" only matters once Something else is ticked. */
+.other-trade {
+  margin-top: 12px;
+}
+
+.field:has(input[name='trades'][value='other']) .other-trade {
+  display: none;
+}
+
+.field:has(input[name='trades'][value='other']:checked) .other-trade {
+  display: block;
+}
+
+/* Get-started: account, email and business steps */
+.quiz-h2 {
+  margin: 36px 0 4px;
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+}
+
+.quiz-form {
+  margin-top: 16px;
+}
+
+.verify-icon {
+  color: var(--accent);
+  margin-bottom: 8px;
+  animation: welcome-pop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.verify-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.verify-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: verify-pulse 1.4s ease-in-out infinite;
+}
+
+.verify-step.is-done .verify-dot {
+  animation: none;
+  background: #15803d;
+}
+
+@keyframes verify-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.verify-skip {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+  text-align: center;
+}
+
+.verify-skip a {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.verify-skip span {
+  display: block;
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verify-dot,
+  .verify-icon {
+    animation: none;
+  }
+}

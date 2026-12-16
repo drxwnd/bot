@@ -79,7 +79,7 @@ async function linkIn(email, kind, re) {
 }
 
 async function signup(b, as, name, email, { confirm = true } = {}) {
-  await b.get('/signup' + (as === 'tradie' ? '?as=tradie' : ''));
+  await b.get('/signup'); // for the form token (tradies post the same form)
   const res = await b.post('/signup', { as, name, email, phone: '0400 123 456', password: 'longpassword' });
   assert.strictEqual(res.status, 302, `signup ${email}`);
   if (confirm) await b.get(await linkIn(email, 'verify_email', /https?:\/\/\S+\/verify-email\/[\w-]+/));

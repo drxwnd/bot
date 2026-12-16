@@ -22,7 +22,7 @@ const q = {
     WHERE status = 'open' AND (@trade IS NULL OR trade = @trade) AND (@region IS NULL OR region = @region)
     ORDER BY created_at DESC LIMIT 10`),
   tradies: db.prepare(`
-    SELECT u.id, p.business_name, p.trades, p.years_trading,
+    SELECT u.id, p.business_name, p.trades, p.other_trade, p.years_trading,
       (SELECT ROUND(AVG(rating), 1) FROM public_ratings WHERE tradie_id = u.id) AS rating,
       (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = u.id) AS review_count
     FROM tradie_profiles p JOIN users u ON u.id = p.user_id
@@ -250,7 +250,7 @@ router.get('/sitemap.xml', (req, res) => {
 
   add('/', newestJob(() => true));
   add('/jobs', newestJob(() => true));
-  for (const s of C.SECTORS) add(s.path, newestJob((j) => j.sector === s.slug));
+  for (const s of C.SECTORS.filter((x) => x.path)) add(s.path, newestJob((j) => j.sector === s.slug));
   add('/how-it-works');
   add('/quick-jobs', newestJob((j) => j.quick));
   add('/for-tradies');

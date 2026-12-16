@@ -19,11 +19,23 @@
       <div class="field">
         <span class="label">Where's the work?</span>
         <div class="sector-pick">
-          <% SECTORS.forEach(s => { %>
-            <label>
-              <input type="radio" name="sector" value="<%= s.slug %>" <%= values.sector === s.slug ? 'checked' : '' %> required>
-              <span><strong><%= s.slug === 'housing' ? 'A home' : s.slug === 'hotels' ? 'A hotel' : 'A mine site' %></strong><%= s.short %></span>
-            </label>
+          <% SECTOR_GROUPS.forEach(g => { const kinds = sectorsIn(g.slug); %>
+            <% if (kinds.length === 1) { %>
+              <label class="sector-group">
+                <input type="radio" name="sector" value="<%= kinds[0].slug %>" <%= values.sector === kinds[0].slug ? 'checked' : '' %> required>
+                <span><strong><%= g.name %></strong><%= g.short %></span>
+              </label>
+            <% } else { %>
+              <fieldset class="sector-group">
+                <legend><strong><%= g.name %></strong><%= g.short %></legend>
+                <% kinds.forEach(s => { %>
+                  <label class="sector-kind">
+                    <input type="radio" name="sector" value="<%= s.slug %>" <%= values.sector === s.slug ? 'checked' : '' %> required>
+                    <span><b><%= s.name %></b><%= s.short %></span>
+                  </label>
+                <% }) %>
+              </fieldset>
+            <% } %>
           <% }) %>
         </div>
       </div>

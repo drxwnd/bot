@@ -1,0 +1,61 @@
+<%- include('../partials/head') %>
+<div class="quiz">
+  <div class="quiz-top">
+    <span></span>
+    <span class="quiz-count"><%= progress.at %> of <%= progress.total %></span>
+  </div>
+  <div class="quiz-bar"><span style="width:<%= Math.round((progress.at / progress.total) * 100) %>%"></span></div>
+  <div class="quiz-body">
+    <h1>Last step: your business</h1>
+    <p class="quiz-sub">We check these before you can quote, usually within one business day. Customers see your business name and years in the trade. Your ABN and insurance are only seen by us.</p>
+    <% if (error) { %><div class="notice error" role="alert"><%= error %></div><% } %>
+
+    <form method="post" action="/dashboard/profile" class="quiz-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="from" value="start">
+      <input type="hidden" name="name" value="<%= values.name || '' %>">
+      <input type="hidden" name="phone" value="<%= values.phone || '' %>">
+      <% (intent.sectors && intent.sectors.length ? intent.sectors : ['housing']).forEach(s => { %><input type="hidden" name="sectors" value="<%= s %>"><% }) %>
+      <% intent.trades.forEach(t => { %><input type="hidden" name="trades" value="<%= t %>"><% }) %>
+      <% intent.regions.forEach(r => { %><input type="hidden" name="regions" value="<%= r %>"><% }) %>
+
+      <div class="field">
+        <label for="business_name">Business or trading name</label>
+        <input id="business_name" name="business_name" type="text" maxlength="100" required value="<%= values.business_name || '' %>">
+      </div>
+      <% if (intent.trades.includes('other')) { %>
+        <div class="field">
+          <label for="other_trade">What's your trade?</label>
+          <input id="other_trade" name="other_trade" type="text" maxlength="60" required value="<%= values.other_trade || '' %>" placeholder="e.g. Pest control, solar, glazing">
+          <span class="hint">You ticked Something else, so tell us what it is.</span>
+        </div>
+      <% } %>
+      <div class="field">
+        <label for="abn">ABN</label>
+        <input id="abn" name="abn" type="text" inputmode="numeric" required value="<%= values.abn || '' %>" placeholder="11 digits">
+      </div>
+      <div class="field">
+        <label for="licence_no">Licence number <span class="hint" style="display:inline">(if your trade needs one)</span></label>
+        <input id="licence_no" name="licence_no" type="text" maxlength="50" value="<%= values.licence_no || '' %>">
+        <span class="hint">Needed for electrical, plumbing, gas and building work over $20,000 in WA.</span>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="insurer">Public liability insurer</label>
+          <input id="insurer" name="insurer" type="text" maxlength="100" required value="<%= values.insurer || '' %>" placeholder="e.g. QBE, Allianz">
+        </div>
+        <div class="field">
+          <label for="insurance_expiry">Policy expiry</label>
+          <input id="insurance_expiry" name="insurance_expiry" type="date" required value="<%= values.insurance_expiry || '' %>">
+        </div>
+      </div>
+      <div class="field">
+        <label for="years_trading">Years in the trade <span class="hint" style="display:inline">(optional)</span></label>
+        <input id="years_trading" name="years_trading" type="number" min="0" max="70" style="max-width:140px" value="<%= values.years_trading ?? '' %>">
+      </div>
+      <button class="btn accent big block">Finish and go to my dashboard</button>
+    </form>
+    <p class="verify-skip"><a href="/start/later">I'll do this later</a><span class="small muted">You can't quote until these are in and checked.</span></p>
+  </div>
+</div>
+<%- include('../partials/foot') %>

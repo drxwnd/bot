@@ -65,6 +65,15 @@
   <% } %>
 </head>
 <body>
+<% if (welcome) { %>
+<div class="welcome" aria-hidden="true">
+  <div class="welcome-in">
+    <span class="welcome-mark"><%- include('mark') %></span>
+    <p class="welcome-title">Welcome to Tradebench<%= welcome.name ? ', ' + welcome.name : '' %></p>
+    <p class="welcome-sub">Your account is ready.</p>
+  </div>
+</div>
+<% } %>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">

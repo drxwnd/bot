@@ -49,7 +49,7 @@ const sectorJobs = db.prepare(`
     (SELECT COUNT(*) FROM quotes WHERE job_id = jobs.id AND status != 'withdrawn') AS quote_count
   FROM jobs WHERE status = 'open' AND sector = ? ORDER BY created_at DESC LIMIT 5`);
 
-for (const sector of C.SECTORS) {
+for (const sector of C.SECTORS.filter((s) => s.path)) {
   router.get(sector.path, (req, res) => {
     const crumbs = [{ name: 'Home', path: '/' }, { name: sector.name, path: sector.path }];
     res.render(`pages/sector-${sector.slug}`, {

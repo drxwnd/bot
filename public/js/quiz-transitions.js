@@ -22,9 +22,12 @@
     } catch (e) {}
     var root = document.documentElement;
     root.dataset.quizDir = previous && stepOf() < previous ? 'back' : 'forward';
-    event.viewTransition.finished.finally(function () {
+    // A transition can be cut short (a fast second click); that's fine, so don't report it as an error.
+    var done = function () {
       delete root.dataset.quizDir;
-    });
+    };
+    event.viewTransition.finished.then(done, done);
+    if (event.viewTransition.ready) event.viewTransition.ready.catch(function () {});
   });
 
   // Light up the tapped answer so it's clear what was picked as the page moves on.

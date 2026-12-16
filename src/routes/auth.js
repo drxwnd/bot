@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const config = require('../config');
-const { flash, logIn, logOut, logOutEverywhere, safeEqual } = require('../middleware');
+const { flash, welcome, logIn, logOut, logOutEverywhere, safeEqual } = require('../middleware');
 const { limit, ipKey } = require('../ratelimit');
 const notify = require('../notify');
 const { unsubscribeToken } = require('../emails');
@@ -11,6 +11,7 @@ const accounts = require('../accounts');
 const source = require('../source');
 const twostep = require('../twostep');
 const verification = require('../verification');
+const passwords = require('../passwords');
 
 const router = express.Router();
 
@@ -173,12 +174,17 @@ router.get('/verify-email/:token', (req, res) => {
     });
   }
   flash(req, 'success', 'Email confirmed. Thanks.');
-  res.redirect(req.user ? '/dashboard' : '/login');
+  // A new tradie part-way through get-started carries on where they were.
+  const midway = req.user && req.user.id === id && req.user.role === 'tradie' && !req.user.profile && req.session.intent;
+  res.redirect(midway ? '/start/business' : req.user ? '/dashboard' : '/login');
 });
 
 router.get('/signup', (req, res) => {
   if (req.user) return res.redirect('/dashboard');
-  const as = req.query.as === 'tradie' ? 'tradie' : 'customer';
+  // Tradies join through get-started, which asks about their work, then makes the account in the
+  // same flow. (The form below still accepts a tradie sign-up, for older links and pages.)
+  if (req.query.as === 'tradie') return res.redirect('/start?path=tradie');
+  const as = 'customer';
   res.render('pages/signup', { title: as === 'tradie' ? 'Join as a tradie' : 'Create an account', as, values: {}, next: req.query.next || '' });
 });
 
@@ -195,7 +201,7 @@ router.post('/signup', signupLimit, async (req, res, next) => {
       error,
     });
 
-  const error = accounts.problem(values, password, as);
+  const error = await accounts.problemAsync(values, password, as);
   if (error) return fail(error);
 
   // Outside production, signing up with ADMIN_EMAIL makes you the admin, which keeps local testing
@@ -213,6 +219,7 @@ router.post('/signup', signupLimit, async (req, res, next) => {
   logIn(req, userId);
   verification.send(userId);
   notify.newSignup(userId);
+  welcome(req, values.name);
 
   if (role === 'tradie') {
     flash(req, 'success', 'Account created. Now tell us about your business so we can check you over.');
@@ -279,11 +286,10 @@ router.get('/reset/:token', loadReset, (req, res) => {
 
 router.post('/reset/:token', loadReset, async (req, res) => {
   const password = String(req.body.password || '');
-  if (password.length < 8 || password.length > 200) {
-    return res.status(400).render('pages/reset', { title: 'Choose a new password', token: req.params.token, error: 'Use between 8 and 200 characters.' });
-  }
-  const hash = await bcrypt.hash(password, 11);
   const before = resets.user.get(req.reset.user_id);
+  const weak = await passwords.problem(password, { email: before.email, name: before.name });
+  if (weak) return res.status(400).render('pages/reset', { title: 'Choose a new password', token: req.params.token, error: weak });
+  const hash = await bcrypt.hash(password, 11);
   const team = accounts.team(before.id);
   db.transaction(() => {
     resets.setPassword.run(hash, before.id);

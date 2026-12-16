@@ -16,7 +16,7 @@ const source = require('../source');
 const verification = require('../verification');
 const seo = require('../seo');
 const { locate, errorMessage } = require('../locality');
-const { flash, verifyCsrf, logIn, requireLogin, requireRole, requireCan, requireApprovedTradie } = require('../middleware');
+const { flash, welcome, verifyCsrf, logIn, requireLogin, requireRole, requireCan, requireApprovedTradie } = require('../middleware');
 const { can } = require('../permissions');
 
 // Customer-side actions on a job. Admins act with the money permission instead.
@@ -246,7 +246,7 @@ router.post(
       else Object.assign(values, { suburb: place.suburb, postcode: place.postcode, region: values.region || place.region });
     }
 
-    if (!error && newUser) error = accounts.problem(newUser, password, 'customer');
+    if (!error && newUser) error = await accounts.problemAsync(newUser, password, 'customer');
     if (!error && req.uploadError) error = req.uploadError;
     const fail = (message) => res.status(400).render('pages/job-new', { title: 'Post a job', values, newUser, error: message });
     if (error) return fail(error);
@@ -275,6 +275,7 @@ router.post(
     if (newUser) {
       logIn(req, values.customer_id);
       verification.send(values.customer_id);
+      welcome(req, newUser.name);
     }
     if (photos.skipped) flash(req, 'info', uploads.UNREADABLE);
 

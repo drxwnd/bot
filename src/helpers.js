@@ -134,6 +134,14 @@ function quoteVersion(quote) {
   return crypto.createHash('sha256').update(JSON.stringify([quote.amount_cents, quote.message, quote.start_date])).digest('hex').slice(0, 16);
 }
 
+// A tradie's trades by name. "Something else" shows what they typed in instead, e.g. "Pest control".
+function tradeNames(profile) {
+  return String((profile && profile.trades) || '')
+    .split(',')
+    .filter((t) => C.tradeName[t])
+    .map((t) => (t === 'other' ? (profile.other_trade || 'Other trade') : C.tradeName[t]));
+}
+
 module.exports = {
   money,
   parseDollars,
@@ -151,5 +159,6 @@ module.exports = {
   oneLine,
   STATUS_LABEL,
   quoteVersion,
-  locals: { quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, ago, shortDate, perthDate, formatAbn, STATUS_LABEL, ...C },
+  tradeNames,
+  locals: { tradeNames, quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, ago, shortDate, perthDate, formatAbn, STATUS_LABEL, ...C },
 };

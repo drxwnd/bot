@@ -121,7 +121,7 @@
         <% if (!tradies.length) { %><tr><td colspan="6" class="muted">No tradies yet.</td></tr><% } %>
         <% tradies.forEach(t => { %>
           <tr>
-            <td><strong><%= t.business_name %></strong><br><span class="small muted"><%= t.trades.split(',').map(s => tradeName[s]).join(', ') %></span></td>
+            <td><strong><%= t.business_name %></strong><br><span class="small muted"><%= tradeNames(t).join(', ') %></span></td>
             <td class="mono"><a href="https://abr.business.gov.au/ABN/View?abn=<%= t.abn %>" target="_blank" rel="noopener"><%= formatAbn(t.abn) %></a></td>
             <td class="small"><%= t.licence_no || 'No licence given' %><br><%= t.insurer %>, exp. <%= t.insurance_expiry %></td>
             <td class="small"><%= t.name %><br><a href="mailto:<%= t.email %>"><%= t.email %></a> <% if (t.email_verified_at) { %><span class="tag verified">confirmed</span><% } else { %><span class="tag pending">not confirmed</span><% } %><br><%= t.phone %></td>

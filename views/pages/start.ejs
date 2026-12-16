@@ -10,7 +10,7 @@
 <div class="quiz">
   <div class="quiz-top">
     <% if (back) { %><a href="<%= back %>" class="quiz-back">Back</a><% } else { %><span></span><% } %>
-    <span class="quiz-count"><%= step === 'result' ? 'Done' : `${progress.at} of ${progress.total}` %></span>
+    <span class="quiz-count"><%= progress.at %> of <%= progress.total %></span>
   </div>
   <div class="quiz-bar"><span style="width:<%= Math.round((progress.at / progress.total) * 100) %>%"></span></div>
   <div class="quiz-body">
@@ -29,8 +29,8 @@
     <form method="get" action="/start/pick">
       <%- carry('trades') %>
       <div class="opts grid">
-        <% TRADES.filter(t => t.slug !== 'other').forEach(t => { %>
-          <label class="opt check"><input type="checkbox" name="pick_trades" value="<%= t.slug %>"><strong><%= t.name %></strong></label>
+        <% TRADES.forEach(t => { %>
+          <label class="opt check"><input type="checkbox" name="pick_trades" value="<%= t.slug %>"><strong><%= t.slug === 'other' ? 'Something else' : t.name %></strong><% if (t.slug === 'other') { %><span>Not listed? Tick this and tell us at the end</span><% } %></label>
         <% }) %>
       </div>
       <button class="btn big block quiz-next">Continue</button>
@@ -41,11 +41,14 @@
     <p class="quiz-sub">Pick all that apply. You'll only see jobs that match.</p>
     <form method="get" action="/start/pick">
       <%- carry('sectors') %>
-      <div class="opts">
-        <% SECTORS.forEach(s => { %>
-          <label class="opt check"><input type="checkbox" name="pick_sectors" value="<%= s.slug %>" <%= s.slug === 'housing' ? 'checked' : '' %>><strong><%= s.name %></strong><span><%= s.short %></span></label>
-        <% }) %>
-      </div>
+      <% SECTOR_GROUPS.forEach(g => { const kinds = sectorsIn(g.slug); %>
+        <% if (kinds.length > 1) { %><h2 class="quiz-group"><%= g.name %><span><%= g.short %></span></h2><% } %>
+        <div class="opts">
+          <% kinds.forEach(s => { %>
+            <label class="opt check"><input type="checkbox" name="pick_sectors" value="<%= s.slug %>" <%= s.slug === 'housing' ? 'checked' : '' %>><strong><%= kinds.length === 1 ? g.name : s.name %></strong><span><%= s.short %></span></label>
+          <% }) %>
+        </div>
+      <% }) %>
       <button class="btn big block quiz-next">Continue</button>
     </form>
 
@@ -87,10 +90,38 @@
     </ul>
 
     <% if (user && user.role === 'tradie') { %>
-      <a class="btn accent big block" href="/dashboard/profile">Update your business details</a>
+      <a class="btn accent big block" href="<%= user.profile ? '/dashboard/profile' : '/start/business' %>"><%= user.profile ? 'Update your business details' : 'Add your business details' %></a>
+    <% } else if (user) { %>
+      <p class="notice info">You're logged in as a customer. Log out first to make a tradie account.</p>
     <% } else { %>
-      <a class="btn accent big block" href="/signup?as=tradie">Create your tradie account</a>
-      <p class="small muted" style="text-align:center;margin-top:12px">We've saved your answers, so your business details will be filled in.</p>
+      <h2 class="quiz-h2" id="join">Make your free account</h2>
+      <p class="quiz-sub">Then we'll check your email and grab your business details. About two minutes.</p>
+      <% if (typeof error !== 'undefined' && error) { %><div class="notice error" role="alert"><%= error %></div><% } %>
+      <form method="post" action="/start/join#join" class="quiz-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <%- carry('') %>
+        <div class="field">
+          <label for="name">Your name</label>
+          <input id="name" name="name" type="text" autocomplete="name" value="<%= values.name || '' %>" required>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" value="<%= values.email || '' %>" required>
+        </div>
+        <div class="field">
+          <label for="phone">Mobile</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="04xx xxx xxx" value="<%= values.phone || '' %>" required>
+          <span class="hint">Only shared with a customer once they accept your quote.</span>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+          <span class="hint">At least 8 characters. A few unrelated words is easy to remember and hard to guess.</span>
+        </div>
+        <%- include('../partials/heard-from', { selected: values.heard_from }) %>
+        <button class="btn accent big block">Create my account</button>
+        <p class="small muted" style="text-align:center;margin-top:12px">By signing up you agree to our <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>. Already have an account? <a href="/login">Log in</a></p>
+      </form>
     <% } %>
   <% } %>
   </div>

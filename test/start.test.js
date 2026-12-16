@@ -30,10 +30,13 @@ after(() => {
 function browser() {
   const cookies = {};
   let csrf = null;
-  async function req(method, url, body) {
+  async function req(method, url, body, raw) {
     const headers = { cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; ') };
     let payload;
-    if (body instanceof FormData) payload = body;
+    if (raw) {
+      headers['content-type'] = 'application/x-www-form-urlencoded';
+      payload = raw.toString();
+    } else if (body instanceof FormData) payload = body;
     else if (body) {
       headers['content-type'] = 'application/x-www-form-urlencoded';
       payload = new URLSearchParams({ _csrf: csrf, ...body }).toString();
@@ -52,6 +55,11 @@ function browser() {
   return {
     get: (u) => req('GET', u),
     post: (u, b) => req('POST', u, b),
+    // For repeated fields (several trades): send ready-made params, with the form token added.
+    postRaw: (u, params) => {
+      params.set('_csrf', csrf);
+      return req('POST', u, Object.fromEntries([]), params);
+    },
     form: (u, fields) => {
       const fd = new FormData();
       fd.set('_csrf', csrf);
@@ -124,11 +132,26 @@ test('tradie path shows matching jobs and pre-fills business details', async () 
   res = await b.get(res.location.replace('/start?', '/start/pick?') + '&pick_regions=northern&pick_regions=pilbara');
   res = await b.get(res.location);
   assert.match(res.text, /No matching jobs right this minute|match you/);
-  assert.match(res.text, /Create your tradie account/);
+  assert.match(res.text, /Make your free account/);
+  assert.match(res.text, /action="\/start\/join#join"/);
 
-  await b.get('/signup?as=tradie');
-  res = await b.post('/signup', { as: 'tradie', name: 'Terry', email: 'terry@test.local', phone: '0400 000 000', password: 'longpassword' });
-  assert.strictEqual(res.location, '/dashboard/profile');
+  // The account is made right there, without leaving the flow. A weak password is sent back with the answers kept.
+  const answers = { path: 'tradie', trades: 'tiling,plumbing', sectors: 'housing', regions: 'northern,pilbara' };
+  res = await b.post('/start/join', { ...answers, name: 'Terry', email: 'terry@test.local', phone: '0400 000 000', password: 'password123' });
+  assert.strictEqual(res.status, 400);
+  assert.match(res.text, /too easy to guess/);
+  assert.match(res.text, /value="terry@test.local"/);
+  res = await b.post('/start/join', { ...answers, name: 'Terry', email: 'terry@test.local', phone: '0400 000 000', password: 'longpassword' });
+  assert.strictEqual(res.location, '/start/verify');
+  res = await b.get('/start/verify');
+  assert.match(res.text, /Check your email/);
+  assert.match(res.text, /terry@test.local/);
+  assert.match(res.text, /Skip for now/);
+  assert.doesNotMatch(res.text, /class="welcome"/);
+  res = await b.get('/start/verify/status');
+  assert.deepStrictEqual(JSON.parse(res.text), { verified: false, next: '/start/verify' });
+  // The business step waits until the email is confirmed or they skip.
+  assert.strictEqual((await b.get('/start/business')).location, '/start/verify');
   res = await b.get('/dashboard/profile');
   assert.match(res.text, /value="tiling" checked/);
   assert.match(res.text, /value="plumbing" checked/);
@@ -252,4 +275,58 @@ test('quick jobs search: other words find the right template, and no match offer
   // A template's own budget is filled in.
   res = await b.get('/jobs/new?quick=hot-water');
   assert.match(res.text, /value="500-2k" selected/);
+});
+
+test('a tradie can go from the questions to their dashboard without leaving the flow', async () => {
+  const b = browser();
+  await b.get('/start?path=tradie&trades=fencing,other&sectors=housing,commercial&regions=northern');
+  const answers = { path: 'tradie', trades: 'fencing,other', sectors: 'housing,commercial', regions: 'northern' };
+  let res = await b.post('/start/join', { ...answers, name: 'Pia Nguyen', email: 'pia@test.local', phone: '0400 111 222', password: 'PiaNguyen1!' });
+  assert.strictEqual(res.status, 400, 'a password made of their own name is refused');
+  assert.match(res.text, /name or email/);
+  res = await b.post('/start/join', { ...answers, name: 'Pia Nguyen', email: 'pia@test.local', phone: '0400 111 222', password: 'gecko orbit kettle' });
+  assert.strictEqual(res.location, '/start/verify');
+
+  // Opening the emailed link moves them on to the last step.
+  const mailer = require('../src/mailer');
+  await mailer.flush();
+  const mail = [...mailer.outbox].reverse().find((m) => m.to === 'pia@test.local' && /verify-email/.test(m.text));
+  const link = mail.text.match(/\/verify-email\/[\w-]+/)[0];
+  res = await b.get(link);
+  assert.strictEqual(res.location, '/start/business');
+  assert.deepStrictEqual(JSON.parse((await b.get('/start/verify/status')).text), { verified: true, next: '/start/business' });
+
+  res = await b.get('/start/business');
+  assert.match(res.text, /Last step: your business/);
+  assert.match(res.text, /What's your trade\?/);
+  assert.match(res.text, /name="sectors" value="commercial"/);
+
+  const business = { from: 'start', name: 'Pia Nguyen', phone: '0400 111 222', sectors: 'housing', trades: 'fencing', regions: 'northern',
+    business_name: 'Pia Fencing', abn: '51824753556', insurer: 'QBE', insurance_expiry: '2030-01-01' };
+  res = await b.post('/dashboard/profile', { ...business, trades: 'other' });
+  assert.strictEqual(res.status, 400);
+  assert.match(res.text, /Last step: your business/, 'mistakes come back in the same flow');
+  assert.match(res.text, /what your trade is/);
+
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...business, other_trade: 'Pool fencing' })) params.append(k, v);
+  params.append('trades', 'other');
+  params.append('sectors', 'commercial');
+  res = await b.postRaw('/dashboard/profile', params);
+  assert.strictEqual(res.location, '/dashboard');
+  const p = db.prepare("SELECT * FROM tradie_profiles WHERE business_name = 'Pia Fencing'").get();
+  assert.strictEqual(p.trades, 'fencing,other');
+  assert.strictEqual(p.sectors, 'housing,commercial');
+  assert.strictEqual(p.other_trade, 'Pool fencing');
+
+  res = await b.get('/dashboard');
+  assert.match(res.text, /class="welcome"/);
+  assert.match(res.text, /Welcome to Tradebench, Pia/);
+  res = await b.get('/dashboard');
+  assert.doesNotMatch(res.text, /class="welcome"/, 'only once');
+});
+
+test('the old tradie sign-up link goes to get-started instead', async () => {
+  const res = await browser().get('/signup?as=tradie');
+  assert.strictEqual(res.location, '/start?path=tradie');
 });

@@ -36,19 +36,26 @@
 
       <div class="field">
         <span class="label">Work you want to see</span>
-        <div class="checks">
-          <% SECTORS.forEach(s => { %>
-            <label><input type="checkbox" name="sectors" value="<%= s.slug %>" <%= values.sectors.includes(s.slug) ? 'checked' : '' %>> <%= s.name %></label>
-          <% }) %>
-        </div>
+        <% SECTOR_GROUPS.forEach(g => { const kinds = sectorsIn(g.slug); %>
+          <span class="hint" style="margin:10px 0 6px"><strong><%= g.name %></strong> · <%= g.short %></span>
+          <div class="checks">
+            <% kinds.forEach(s => { %>
+              <label><input type="checkbox" name="sectors" value="<%= s.slug %>" <%= values.sectors.includes(s.slug) ? 'checked' : '' %>> <%= kinds.length === 1 ? s.short : s.name %></label>
+            <% }) %>
+          </div>
+        <% }) %>
       </div>
 
       <div class="field">
         <span class="label">Trades <span class="hint" style="display:inline">(pick all that apply)</span></span>
         <div class="checks">
-          <% TRADES.filter(t => t.slug !== 'other').forEach(t => { %>
-            <label><input type="checkbox" name="trades" value="<%= t.slug %>" <%= values.trades.includes(t.slug) ? 'checked' : '' %>> <%= t.name %></label>
+          <% TRADES.forEach(t => { %>
+            <label><input type="checkbox" name="trades" value="<%= t.slug %>" <%= values.trades.includes(t.slug) ? 'checked' : '' %>> <%= t.slug === 'other' ? 'Something else (not listed)' : t.name %></label>
           <% }) %>
+        </div>
+        <div class="other-trade">
+          <label for="other_trade">What's your trade? <span class="hint" style="display:inline">(if you ticked Something else)</span></label>
+          <input id="other_trade" name="other_trade" type="text" maxlength="60" value="<%= values.other_trade || '' %>" placeholder="e.g. Pest control, solar, glazing">
         </div>
       </div>
 

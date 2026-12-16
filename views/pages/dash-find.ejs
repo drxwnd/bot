@@ -2,7 +2,7 @@
 <div class="dash-head">
   <div>
     <h1>Jobs for you</h1>
-    <% if (profile) { %><p class="muted" style="margin:6px 0 0"><%= profile.trades.split(',').map(t => tradeName[t]).join(', ') %> · <%= profile.regions.length ? profile.regions.split(',').length : 0 %> area<%= profile.regions.split(',').length === 1 ? '' : 's' %> · <a href="/dashboard/profile">Change</a></p><% } %>
+    <% if (profile) { %><p class="muted" style="margin:6px 0 0"><%= tradeNames(profile).join(', ') %> · <%= profile.regions.length ? profile.regions.split(',').length : 0 %> area<%= profile.regions.split(',').length === 1 ? '' : 's' %> · <a href="/dashboard/profile">Change</a></p><% } %>
   </div>
   <a class="btn ghost" href="/jobs">Browse every job</a>
 </div>

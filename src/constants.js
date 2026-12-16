@@ -21,10 +21,18 @@ const TRADES = [
   { slug: 'other', name: 'Something else' },
 ];
 
+// Kinds of work, in two groups: residential (one kind) and commercial (hotels, mining and any other
+// commercial building). The slugs are stored on jobs and profiles, so they never change; the names can.
+const SECTOR_GROUPS = [
+  { slug: 'residential', name: 'Residential', short: 'Homes, rentals and units' },
+  { slug: 'commercial', name: 'Commercial', short: 'Hotels, mine sites, offices, shops and warehouses' },
+];
+
 const SECTORS = [
   {
     slug: 'housing',
-    name: 'Housing',
+    group: 'residential',
+    name: 'Residential',
     short: 'Homes, rentals and units',
     path: '/housing',
     // What the extra job field is called for this sector, if it has one.
@@ -32,7 +40,8 @@ const SECTORS = [
   },
   {
     slug: 'hotels',
-    name: 'Hotels',
+    group: 'commercial',
+    name: 'Hotels & accommodation',
     short: 'Hotels, motels, short-stay and serviced apartments',
     path: '/hotels',
     extraLabel: 'Access and timing',
@@ -40,11 +49,22 @@ const SECTORS = [
   },
   {
     slug: 'mining',
-    name: 'Mining',
+    group: 'commercial',
+    name: 'Mining & resources',
     short: 'Mine sites, camps, workshops and offices',
     path: '/mining',
     extraLabel: 'Site requirements',
     extraHint: 'Inductions, tickets, medicals, PPE, FIFO or DIDO, and whether flights, meals and accommodation are provided.',
+  },
+  {
+    // Anything commercial that isn't a hotel or a mine, so nobody is stuck choosing the wrong one.
+    slug: 'commercial',
+    group: 'commercial',
+    name: 'Other commercial',
+    short: 'Offices, shops, warehouses, schools, clubs and the like',
+    path: null,
+    extraLabel: 'Access and timing',
+    extraHint: 'When can work happen? e.g. after hours or weekends, who lets the tradie in, areas to keep clear.',
   },
 ];
 
@@ -99,6 +119,8 @@ const oneOf = (map, value, fallback = '') => (typeof value === 'string' && Objec
 module.exports = {
   TRADES,
   SECTORS,
+  SECTOR_GROUPS,
+  sectorsIn: (group) => SECTORS.filter((s) => s.group === group),
   REGIONS,
   REGION_GROUPS,
   TIMINGS,

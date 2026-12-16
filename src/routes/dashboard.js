@@ -4,7 +4,8 @@ const C = require('../constants');
 const payments = require('../payments');
 const notify = require('../notify');
 const { validAbn, list, hasContactDetails, oneLine } = require('../helpers');
-const { flash, requireLogin, requireRole, requireCan, verifyCsrf } = require('../middleware');
+const { flash, welcome, requireLogin, requireRole, requireCan, verifyCsrf } = require('../middleware');
+const { startBusinessView } = require('./start');
 const uploads = require('../uploads');
 const { can } = require('../permissions');
 
@@ -12,10 +13,10 @@ const router = express.Router();
 
 const q = {
   upsertProfile: db.prepare(`
-    INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, licence_no, tickets, insurer, insurance_expiry, years_trading, bio)
-    VALUES (@user_id, @business_name, @abn, @sectors, @trades, @regions, @licence_no, @tickets, @insurer, @insurance_expiry, @years_trading, @bio)
+    INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, other_trade, regions, licence_no, tickets, insurer, insurance_expiry, years_trading, bio)
+    VALUES (@user_id, @business_name, @abn, @sectors, @trades, @other_trade, @regions, @licence_no, @tickets, @insurer, @insurance_expiry, @years_trading, @bio)
     ON CONFLICT (user_id) DO UPDATE SET
-      business_name = excluded.business_name, abn = excluded.abn, sectors = excluded.sectors, trades = excluded.trades,
+      business_name = excluded.business_name, abn = excluded.abn, sectors = excluded.sectors, trades = excluded.trades, other_trade = excluded.other_trade,
       regions = excluded.regions, tickets = excluded.tickets, licence_no = excluded.licence_no, insurer = excluded.insurer,
       insurance_expiry = excluded.insurance_expiry, years_trading = excluded.years_trading, bio = excluded.bio`),
   updateUser: db.prepare('UPDATE users SET name = ?, phone = ? WHERE id = ?'),
@@ -36,7 +37,8 @@ function needsRecheck(before, values) {
     (before.licence_no || null) !== values.licence_no ||
     (before.insurer || null) !== values.insurer ||
     (values.insurance_expiry !== before.insurance_expiry && (values.insurance_expiry || '') < today) ||
-    values.trades.some((t) => !oldTrades.includes(t))
+    values.trades.some((t) => !oldTrades.includes(t)) ||
+    (values.trades.includes('other') && (before.other_trade || null) !== values.other_trade)
   );
 }
 
@@ -153,6 +155,7 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
     abn: String(b.abn || '').replace(/\s/g, ''),
     sectors: list(b.sectors).filter((s) => C.sectorName[s]),
     trades: list(b.trades).filter((t) => C.tradeName[t]),
+    other_trade: null,
     regions: list(b.regions).filter((r) => C.regionName[r]),
     licence_no: String(b.licence_no || '').trim().slice(0, 50) || null,
     tickets: String(b.tickets || '').trim().slice(0, 1000) || null,
@@ -162,22 +165,33 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
     bio: String(b.bio || '').trim().slice(0, 1500) || null,
   };
 
+  // Only kept when "Something else" is ticked.
+  if (values.trades.includes('other')) values.other_trade = oneLine(b.other_trade, 60) || null;
+
   let error = null;
   if (!values.name) error = 'Enter your name.';
   else if (!values.business_name) error = 'Enter your business or trading name.';
   else if (!validAbn(values.abn)) error = "That ABN doesn't look right. Check it on abr.business.gov.au.";
-  else if (!values.sectors.length) error = 'Pick the kinds of work you want to see: homes, hotels, mining or all three.';
+  else if (!values.sectors.length) error = 'Pick the kinds of work you want to see: residential, commercial or both.';
   else if (!values.trades.length) error = 'Pick at least one trade.';
+  else if (values.trades.includes('other') && !values.other_trade) error = 'You ticked "Something else". Tell us what your trade is, e.g. pest control or solar.';
   else if (!values.regions.length) error = "Pick the areas you'll travel to.";
   else if (!values.insurer || !values.insurance_expiry) error = 'We need your public liability insurer and expiry date.';
-  else if (hasContactDetails(values.business_name, values.bio, values.tickets)) {
+  else if (hasContactDetails(values.business_name, values.bio, values.tickets, values.other_trade)) {
     error = 'Take out phone numbers, emails and web links. Customers get your contact details as soon as they pay.';
   }
 
+  // From the last step of get-started: show the problem there, in the same look.
+  const fromStart = b.from === 'start' && !req.user.profile;
+  if (error && fromStart) {
+    const intent = { path: 'tradie', trades: values.trades, sectors: values.sectors, regions: values.regions };
+    return res.status(400).render('pages/start-business', startBusinessView(req.user, intent, values, error));
+  }
   if (error) return res.status(400).render('pages/profile-edit', { title: 'Business details', values, error });
 
   req.session.intent = null;
   const before = req.user.profile;
+  if (fromStart) welcome(req, values.name);
   const recheck = needsRecheck(before, values);
   db.transaction(() => {
     q.updateUser.run(values.name, values.phone || null, req.account.ownerId);

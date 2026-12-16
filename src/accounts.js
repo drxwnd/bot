@@ -7,6 +7,7 @@ const db = require('./db');
 const { oneLine, hasContactDetails } = require('./helpers');
 const { logOutEverywhere } = require('./middleware');
 const source = require('./source');
+const passwords = require('./passwords');
 
 const q = {
   byEmail: db.prepare('SELECT id FROM users WHERE email = ?'),
@@ -36,10 +37,13 @@ function problem(values, password, role) {
   if (hasContactDetails(values.name, values.company)) return 'Leave phone numbers, emails and web links out of your name and company.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return 'Enter a valid email address.';
   if (role === 'tradie' && !/^[\d\s+()-]{8,}$/.test(values.phone)) return 'Enter a phone number customers can reach you on.';
-  if (password.length < 8) return 'Use at least 8 characters for your password.';
-  if (password.length > 200) return 'Use 200 characters or fewer for your password.';
   if (q.byEmail.get(values.email)) return TAKEN;
-  return null;
+  return passwords.weakness(password, { email: values.email, name: values.name, business: values.company });
+}
+
+// The same, plus the check against passwords from known data breaches (which goes online).
+async function problemAsync(values, password, role) {
+  return problem(values, password, role) || ((await passwords.breached(password)) ? passwords.BREACHED : null);
 }
 
 const hash = (password) => bcrypt.hash(password, 11);
@@ -77,4 +81,4 @@ function removeTeam(ownerId) {
   })();
 }
 
-module.exports = { read, problem, hash, insert, isTaken, TAKEN, removeMember, removeTeam, team };
+module.exports = { read, problem, problemAsync, hash, insert, isTaken, TAKEN, removeMember, removeTeam, team };

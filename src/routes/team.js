@@ -13,6 +13,7 @@ const { limit } = require('../ratelimit');
 const notify = require('../notify');
 const verification = require('../verification');
 const accounts = require('../accounts');
+const passwords = require('../passwords');
 const { oneLine, hasContactDetails } = require('../helpers');
 
 // Each invite is an email from us to an address someone typed in, so an account can only send so many a day.
@@ -166,8 +167,8 @@ router.post('/invite/:token', limit('invite', 20, 60 * 60 * 1000), loadInvite, a
     });
 
   if (!name) return render('Enter your name.');
-  if (password.length < 8) return render('Use at least 8 characters for your password.');
-  if (password.length > 200) return render('Use 200 characters or fewer for your password.');
+  const weak = await passwords.problem(password, { email: invite.email, name });
+  if (weak) return render(weak);
   if (q.userByEmail.get(invite.email)) return render('That email already has an account. Ask for an invite to a different email.');
 
   const hash = await bcrypt.hash(password, 11);

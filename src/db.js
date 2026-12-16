@@ -370,6 +370,8 @@ addColumn('reviews', 'moderated_at', 'TEXT');
 addColumn('reviews', 'moderated_by', 'INTEGER');
 // Each tradie's private "review us" link, for customers from before Tradebench.
 addColumn('tradie_profiles', 'review_code', 'TEXT');
+// A tradie whose trade isn't in our list picks "Something else" and says what it is.
+addColumn('tradie_profiles', 'other_trade', 'TEXT');
 db.exec(`
 CREATE TABLE IF NOT EXISTS outside_reviews (
   id                 INTEGER PRIMARY KEY,

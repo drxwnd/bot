@@ -218,3 +218,125 @@ document.querySelectorAll('form[data-signals]').forEach(function (form) {
     set('sig_auto', navigator.webdriver ? '1' : '0');
   } catch (e) {}
 });
+
+// Password strength, shown under every "choose a password" box as you type, with a Show button.
+// A guide only: the server does the real check (src/passwords.js), including known breached ones.
+(function () {
+  var COMMON = ('password passw0rd 123456 12345678 123456789 1234567890 qwerty qwertyuiop qwerty123 asdfghjk ' +
+    'iloveyou letmein welcome monkey dragon football baseball sunshine princess master shadow superman ' +
+    'abc123 abcd1234 trustno1 starwars whatever freedom secret changeme admin login test tradebench ' +
+    'tradie plumber electrician builder sparky perth australia summer winter').split(' ');
+  var LABELS = ['Too weak', 'Weak', 'Good', 'Strong', 'Very strong'];
+
+  function isRun(s) {
+    if (/^(.)\1+$/.test(s) || /^(..)\1+$/.test(s) || /^(...)\1+$/.test(s)) return true;
+    var up = true, down = true;
+    for (var i = 1; i < s.length; i++) {
+      var d = s.charCodeAt(i) - s.charCodeAt(i - 1);
+      if (d !== 1) up = false;
+      if (d !== -1) down = false;
+    }
+    return up || down;
+  }
+
+  // 0 (too weak) to 4 (very strong), and a tip for the next step up.
+  function score(pw, personal) {
+    if (pw.length < 8) return { s: 0, tip: (8 - pw.length) + ' more character' + (8 - pw.length === 1 ? '' : 's') + ' to go.' };
+    var low = pw.toLowerCase();
+    var stem = low.replace(/[\d\W_]+$/, '');
+    if (COMMON.indexOf(low) > -1 || COMMON.indexOf(stem) > -1 || isRun(low)) return { s: 0, tip: 'Too easy to guess. Try three or four unrelated words.' };
+    for (var i = 0; i < personal.length; i++) {
+      if (personal[i].length >= 4 && low.indexOf(personal[i]) > -1) return { s: 0, tip: "Don't build it from your name or email." };
+    }
+    var kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(function (r) { return r.test(pw); }).length;
+    var words = pw.split(/[\s\-_.,]+/).filter(function (w) { return w.length >= 3; }).length;
+    var s = 1;
+    if (pw.length >= 12 || (pw.length >= 10 && kinds >= 3)) s = 2;
+    if (pw.length >= 14 || (pw.length >= 12 && kinds >= 3) || words >= 3) s = 3;
+    if (pw.length >= 18 || (words >= 4 && pw.length >= 16)) s = 4;
+    var tip = s < 2 ? 'Make it longer: 12 or more characters, or a few unrelated words.' :
+      s < 3 ? 'A few more characters would make it strong.' : s < 4 ? 'Hard to guess.' : 'Nice one.';
+    return { s: s, tip: tip };
+  }
+
+  document.querySelectorAll('input[type=password][autocomplete=new-password]').forEach(function (input) {
+    var form = input.form;
+    function personal() {
+      var out = [];
+      ['email', 'name', 'company', 'business_name'].forEach(function (n) {
+        var el = form && form.querySelector('[name="' + n + '"]');
+        var v = el ? String(el.value || '').toLowerCase() : '';
+        if (n === 'email') v = v.split('@')[0];
+        var parts = v.split(/[^a-z0-9]+/).filter(Boolean);
+        out.push(parts.join(''));
+        out = out.concat(parts);
+      });
+      return out.filter(function (w) { return w.length >= 4; });
+    }
+
+    var wrap = document.createElement('div');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'pw-show';
+    toggle.textContent = 'Show';
+    toggle.setAttribute('aria-label', 'Show password');
+    wrap.appendChild(toggle);
+    toggle.addEventListener('click', function () {
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Hide' : 'Show';
+      toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      input.focus();
+    });
+
+    var meter = document.createElement('div');
+    meter.className = 'pw-meter';
+    meter.hidden = true;
+    meter.innerHTML = '<div class="pw-bars"><i></i><i></i><i></i><i></i></div><p class="pw-say" aria-live="polite"></p>';
+    wrap.parentNode.insertBefore(meter, wrap.nextSibling);
+    var say = meter.querySelector('.pw-say');
+
+    function update() {
+      if (!input.value) { meter.hidden = true; return; }
+      var r = score(input.value, personal());
+      meter.hidden = false;
+      meter.setAttribute('data-score', r.s);
+      say.innerHTML = '';
+      var b = document.createElement('strong');
+      b.textContent = LABELS[r.s] + '. ';
+      say.appendChild(b);
+      say.appendChild(document.createTextNode(r.tip));
+    }
+    input.addEventListener('input', update);
+    if (form) form.addEventListener('input', function (e) { if (e.target !== input && input.value) update(); });
+  });
+})();
+
+// "Check your email" step: move on by itself once the link has been opened (on any device).
+(function () {
+  var box = document.querySelector('[data-verify-poll]');
+  if (!box || !window.fetch) return;
+  var url = box.getAttribute('data-verify-poll');
+  var wait = box.querySelector('.verify-wait');
+  var tries = 0;
+  function check() {
+    if (document.hidden) return setTimeout(check, 3000);
+    fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.verified) {
+          box.classList.add('is-done');
+          if (wait) wait.lastChild.textContent = 'Email confirmed. Taking you to the last step…';
+          setTimeout(function () { window.location.href = data.next || '/start/business'; }, 900);
+          return;
+        }
+        // Every 4 seconds for 15 minutes, then stop (they can still use the buttons).
+        if (++tries < 225) setTimeout(check, 4000);
+      })
+      .catch(function () { if (++tries < 225) setTimeout(check, 8000); });
+  }
+  setTimeout(check, 4000);
+})();

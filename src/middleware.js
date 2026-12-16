@@ -45,6 +45,9 @@ function loadSession(req, res, next) {
   res.locals.flash = req.session.flash || null;
   res.locals.path = req.path;
   req.session.flash = null;
+  // Set once when an account is made (see welcome()), shown on the next page and then gone.
+  res.locals.welcome = req.session.welcome || null;
+  req.session.welcome = null;
   next();
 }
 
@@ -76,6 +79,11 @@ function logOut(req) {
 const rotate = db.prepare('UPDATE users SET session_key = lower(hex(randomblob(16))) WHERE id = ?');
 function logOutEverywhere(userId) {
   rotate.run(userId);
+}
+
+// The short "Welcome to Tradebench" moment on the first page after signing up.
+function welcome(req, name) {
+  req.session.welcome = { name: String(name || '').trim().split(/\s+/)[0].slice(0, 40) };
 }
 
 function flash(req, type, text) {
@@ -135,4 +143,4 @@ function requireApprovedTradie(req, res, next) {
   res.redirect('/dashboard');
 }
 
-module.exports = { loadSession, flash, verifyCsrf, safeEqual, logIn, logOut, logOutEverywhere, requireLogin, requireRole, requireCan, requireApprovedTradie };
+module.exports = { loadSession, flash, welcome, verifyCsrf, safeEqual, logIn, logOut, logOutEverywhere, requireLogin, requireRole, requireCan, requireApprovedTradie };
