@@ -368,7 +368,8 @@ test('address suggestions: WA only, typed house number kept, cached, and quiet w
   try {
     let res = await fetch(`${base}/api/address?q=${encodeURIComponent('12 walter rd morley')}`);
     let data = await res.json();
-    assert.deepStrictEqual(data.suggestions, ['12 Walter Road West, Morley WA 6062', '7 Walter Road West, Morley WA 6062', 'Newman Mine Camp, Newman WA 6753']);
+    // A different house number on the same street is left out.
+    assert.deepStrictEqual(data.suggestions, ['12 Walter Road West, Morley WA 6062', 'Newman Mine Camp, Newman WA 6753']);
     assert.match(calls[0], /photon\.komoot\.io/);
     // Asked again: from the cache.
     await fetch(`${base}/api/address?q=${encodeURIComponent('12 walter rd morley')}`);

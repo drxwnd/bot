@@ -38,8 +38,12 @@ function fromPhoton(features, q) {
     if (p.countrycode && p.countrycode !== 'AU') continue;
     if (p.state && p.state !== 'Western Australia') continue;
     const suburb = p.district || p.locality || p.suburb || (p.city !== 'Perth' ? p.city : '') || p.county || '';
+    // They typed a house number: a different number on the same street is a different address.
+    if (num && p.housenumber && p.housenumber.toLowerCase() !== num.toLowerCase()) continue;
+    // A street itself comes back with its name and no street field.
+    const street = p.street || (p.osm_key === 'highway' ? p.name : '');
     let first;
-    if (p.street) first = `${p.housenumber || num} ${p.street}`.trim();
+    if (street) first = `${p.housenumber || num} ${street}`.trim();
     else if (p.name && p.name !== suburb) first = p.name;
     else first = '';
     const parts = [first, [suburb, 'WA', p.postcode].filter(Boolean).join(' ')].filter(Boolean);
