@@ -28,7 +28,7 @@
         </li>
       <% }) %>
     </ol>
-    <% if (profile && profile.status === 'rejected') { %><p class="notice error" style="margin:14px 0 0">We couldn't approve your details. Check them on your <a href="/dashboard/profile">business profile</a>, or reply to our email and we'll tell you what's missing.</p><% } %>
+    <% if (profile && profile.status === 'rejected') { %><p class="notice error" style="margin:14px 0 0">We couldn't approve your details<% if (profile.reject_reason) { %>: <%= profile.reject_reason %><% } else { %>.<% } %> Fix them on your <a href="/dashboard/profile">business profile</a> and save to send them again, or <a href="/dashboard/profile#ask">ask us why</a>.</p><% } %>
   </section>
 <% } %>
 

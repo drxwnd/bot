@@ -24,13 +24,26 @@ const q = {
       regions = excluded.regions, tickets = excluded.tickets, licence_no = excluded.licence_no, insurer = excluded.insurer,
       insurance_expiry = excluded.insurance_expiry, years_trading = excluded.years_trading, bio = excluded.bio`),
   updateUser: db.prepare('UPDATE users SET name = ?, phone = ? WHERE id = ?'),
-  recheck: db.prepare("UPDATE tradie_profiles SET status = 'pending' WHERE user_id = ?"),
+  recheck: db.prepare("UPDATE tradie_profiles SET status = 'pending', reject_reason = NULL WHERE user_id = ?"),
+  myQuestions: db.prepare("SELECT body, created_at FROM support_questions WHERE user_id = ? ORDER BY created_at DESC LIMIT 5"),
+  questionsToday: db.prepare("SELECT COUNT(*) AS n FROM support_questions WHERE user_id = ? AND created_at > datetime('now', '-1 day')"),
+  addQuestion: db.prepare('INSERT INTO support_questions (user_id, topic, body) VALUES (?, ?, ?)'),
+  licenceChangedSince: db.prepare('SELECT 1 FROM tradie_licences WHERE user_id = ? AND created_at > ?'),
 };
 
 // A real calendar date in YYYY-MM-DD form.
 const isRealDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
 // Changes to these need checking again before the tradie can keep quoting.
+// Has a turned-down tradie changed anything since? (Their details here, or a licence.)
+function changedSince(before, values) {
+  const same = (a, b) => String(a ?? '') === String(b ?? '');
+  const fields = ['business_name', 'abn', 'tickets', 'insurer', 'insurance_expiry', 'years_trading', 'bio', 'other_trade'];
+  if (fields.some((f) => !same(before[f], values[f]))) return true;
+  if (['sectors', 'trades', 'regions'].some((f) => !same(before[f], values[f].join(',')))) return true;
+  return Boolean(before.rejected_at && q.licenceChangedSince.get(before.user_id, before.rejected_at));
+}
+
 function needsRecheck(before, values) {
   if (!before || before.status !== 'approved') return false;
   const today = new Date().toISOString().slice(0, 10);
@@ -231,7 +244,26 @@ router.get('/dashboard/profile', requireRole('tradie'), requireCan('profile'), (
   const values = p
     ? { ...p, sectors: p.sectors.split(','), trades: p.trades.split(','), regions: p.regions.split(','), name: owner.name, phone: owner.phone }
     : prefillFromQuiz(req.session.intent, { name: owner.name, phone: owner.phone });
-  res.render('pages/profile-edit', { title: 'Business details', values });
+  res.render('pages/profile-edit', { title: 'Business details', values, questions: q.myQuestions.all(req.account.ownerId) });
+});
+
+// A turned-down tradie asks support why. It's emailed to the admins, with replies going to the tradie.
+router.post('/dashboard/profile/ask', requireRole('tradie'), requireCan('profile'), (req, res) => {
+  const p = req.user.profile;
+  const body = String(req.body.question || '').trim().slice(0, 1000);
+  if (!p || p.status !== 'rejected') return res.redirect('/dashboard/profile');
+  if (body.length < 5) {
+    flash(req, 'error', 'Write your question first.');
+    return res.redirect('/dashboard/profile#ask');
+  }
+  if (q.questionsToday.get(req.account.ownerId).n >= 3) {
+    flash(req, 'error', "You've asked a few times today. We'll get back to you by email.");
+    return res.redirect('/dashboard/profile#ask');
+  }
+  q.addQuestion.run(req.account.ownerId, 'rejection', body);
+  notify.supportQuestion(req.account.owner, p, body);
+  flash(req, 'success', "Sent. We'll reply by email, usually within a business day.");
+  res.redirect('/dashboard/profile#ask');
 });
 
 router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), (req, res) => {
@@ -281,10 +313,14 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
     const intent = { path: 'tradie', trades: values.trades, sectors: values.sectors, regions: values.regions };
     return res.status(400).render('pages/start-business', startBusinessView(req.user, intent, { ...values, licence_number: licences.cleanNumber(b.licence_number) }, error));
   }
-  if (error) return res.status(400).render('pages/profile-edit', { title: 'Business details', values, error });
+  // Turned down: they have to change something (here, or a licence) before it goes back for checking.
+  const before = req.user.profile;
+  if (!error && before && before.status === 'rejected' && !changedSince(before, values)) {
+    error = "Nothing's changed since we turned this down. Fix what we flagged, then save to send it again. Not sure what's wrong? Ask us below.";
+  }
+  if (error) return res.status(400).render('pages/profile-edit', { title: 'Business details', values: { ...values, status: before && before.status, reject_reason: before && before.reject_reason }, error, questions: q.myQuestions.all(req.account.ownerId) });
 
   req.session.intent = null;
-  const before = req.user.profile;
   if (fromStart) welcome(req, values.name);
   const recheck = needsRecheck(before, values);
   db.transaction(() => {
@@ -295,7 +331,7 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
       trades: values.trades.join(','),
       regions: values.regions.join(','),
     });
-    if (recheck) q.recheck.run(req.account.ownerId);
+    if (recheck || (before && before.status === 'rejected')) q.recheck.run(req.account.ownerId);
   })();
   // The last get-started step can include a licence (optional there).
   const startKind = C.oneOf(C.licenceName, b.licence_kind);

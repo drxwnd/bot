@@ -42,7 +42,7 @@ async function deliver(message) {
       body: JSON.stringify({
         from: config.emailFrom,
         to: [message.to],
-        reply_to: config.supportEmail,
+        reply_to: message.replyTo || config.supportEmail,
         subject: message.subject,
         text: message.text,
         html: message.html,
@@ -63,7 +63,7 @@ async function deliver(message) {
       body: JSON.stringify({
         From: config.emailFrom,
         To: message.to,
-        ReplyTo: config.supportEmail,
+        ReplyTo: message.replyTo || config.supportEmail,
         Subject: message.subject,
         TextBody: message.text,
         HtmlBody: message.html,

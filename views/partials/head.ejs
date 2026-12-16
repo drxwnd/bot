@@ -90,7 +90,7 @@
       <div class="right">
         <% if (user) { %>
           <% accountLinks.forEach(l => { %><a href="<%= l.href %>" class="<%= path.startsWith(l.match) ? 'on' : '' %>"><%= l.label %></a><% }) %>
-          <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" style="text-decoration:none;color:var(--ink-2)">Log out</button></form>
+          <form method="post" action="/logout" data-confirm="Log out of Tradebench?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" style="text-decoration:none;color:var(--ink-2)">Log out</button></form>
         <% } else { %>
           <a href="/login">Log in</a>
         <% } %>
@@ -111,7 +111,7 @@
         <a href="/for-tradies">For tradies</a>
         <% if (user) { %>
           <% accountLinks.forEach(l => { %><a href="<%= l.href %>"><%= l.label %></a><% }) %>
-          <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" style="text-decoration:none">Log out</button></form>
+          <form method="post" action="/logout" data-confirm="Log out of Tradebench?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linkish" style="text-decoration:none">Log out</button></form>
         <% } else { %>
           <a href="/login">Log in</a>
         <% } %>

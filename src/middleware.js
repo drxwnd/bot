@@ -63,7 +63,7 @@ function verifyNudge(req) {
   const p = req.user.profile;
   const today = new Date().toISOString().slice(0, 10);
   if (!p) return { key: 'details', title: "Your profile isn't verified yet", text: 'Add your business details so we can check you. Then you can quote on jobs.', href: '/dashboard/profile' };
-  if (p.status === 'rejected') return { key: 'rejected', title: "We couldn't verify your profile", text: 'Check your business details and send them again.', href: '/dashboard/profile' };
+  if (p.status === 'rejected') return { key: 'rejected', title: "We couldn't verify your profile", text: 'Fix what we flagged and save it to send it again, or ask us why.', href: '/dashboard/profile' };
   if (!p.insurance_expiry || p.insurance_expiry < today) return { key: 'insurance', title: 'Your insurance has expired', text: 'Add your new expiry date to stay verified and keep quoting.', href: '/dashboard/profile' };
   const missing = require('./licences').tradeStatus(req.account.ownerId, p.trades.split(',')).find((t) => t.status === 'missing' || t.status === 'rejected');
   if (missing) {

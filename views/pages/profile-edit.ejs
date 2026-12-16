@@ -5,6 +5,25 @@
     <p>We check these before you can quote. Customers see your business name, trades, years trading and reviews. Your ABN and insurance details are only seen by us.</p>
   </div>
 
+  <% if (values.status === 'rejected') { const qs = typeof questions !== 'undefined' ? questions : []; %>
+    <section class="rejected-box" aria-labelledby="rejected-h">
+      <h2 id="rejected-h">We couldn't approve your profile</h2>
+      <% if (values.reject_reason) { %><p class="rejected-reason"><strong>Why:</strong> <%= values.reject_reason %></p><% } %>
+      <p>Fix that below (or on your <a href="/dashboard/licences">Licences</a> page) and save. We'll check it again, usually within a business day. You can't quote until then.</p>
+      <details id="ask" class="ask-why" <%= qs.length ? 'open' : '' %>>
+        <summary>Not sure what's wrong? Ask us why</summary>
+        <% qs.forEach(qn => { %><p class="small muted asked">You asked <%= ago(qn.created_at) %>: "<%= qn.body %>". We'll reply by email.</p><% }) %>
+        <form method="post" action="/dashboard/profile/ask">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label for="question" class="sr-only">Your question</label>
+          <textarea id="question" name="question" rows="3" maxlength="1000" required placeholder="e.g. My insurance is current until next June. What else do you need?"></textarea>
+          <button class="btn small">Send to support</button>
+          <span class="small muted" style="margin-left:10px">We reply to <%= user.email %></span>
+        </form>
+      </details>
+    </section>
+  <% } %>
+
   <div class="with-side page" style="padding-top:0">
     <form method="post" action="/dashboard/profile">
       <input type="hidden" name="_csrf" value="<%= csrf %>">

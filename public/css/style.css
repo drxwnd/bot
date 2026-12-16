@@ -3864,7 +3864,7 @@ aside .row {
 
 .logo-form {
   flex: 1;
-  min-width: 240px;
+  min-width: 200px;
   display: grid;
   gap: 10px;
   justify-items: start;
@@ -5063,4 +5063,82 @@ select.just-filled {
 }
 @media (prefers-reduced-motion: reduce) {
   .unverified-warn { animation: none; }
+}
+
+/* Tradies' quick jobs feed. */
+.quick-feed h2 {
+  margin-bottom: 12px;
+}
+.feed-item + .feed-item {
+  margin-top: 0;
+}
+.feed-kind {
+  display: block;
+  padding: 14px 0 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.job-rows.is-muted .job-row {
+  opacity: 0.72;
+}
+.job-rows.is-muted .job-row:hover {
+  opacity: 1;
+}
+
+/* A turned-down tradie: why, and asking support. */
+.rejected-box {
+  margin: 0 0 28px;
+  padding: 18px 20px;
+  border: 1px solid var(--bad);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: #fffdf8;
+}
+.rejected-box h2 {
+  font-size: 1.15rem;
+  margin: 0 0 8px;
+}
+.rejected-reason {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--ink);
+}
+.ask-why {
+  margin-top: 12px;
+}
+.ask-why summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.ask-why form {
+  margin-top: 10px;
+}
+.ask-why textarea {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.reject-box summary {
+  list-style: none;
+  cursor: pointer;
+}
+.reject-box summary::-webkit-details-marker {
+  display: none;
+}
+.reject-box[open] form {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  min-width: 200px;
+}
+.admin-question {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  max-width: 260px;
 }

@@ -175,7 +175,7 @@ function tradieReviewed(tradieId, status) {
   const tradie = q.user.get(tradieId);
   const business = businessOf(tradieId);
   if (status === 'approved') send(tradie, 'tradie_approved', E.tradieApproved(tradie, business, q.profile.get(tradieId)));
-  else send(tradie, 'tradie_rejected', E.tradieRejected(tradie, business));
+  else send(tradie, 'tradie_rejected', E.tradieRejected(tradie, business, (q.profile.get(tradieId) || {}).reject_reason || ''));
 }
 
 function tradieSubmitted(tradieId) {
@@ -251,6 +251,11 @@ function outsideReviewApproved(reviewId) {
   send(tradie, 'review_received', E.outsideReviewApproved(tradie, review));
 }
 
+// A tradie asking why they were turned down. Replies go straight to them.
+function supportQuestion(tradie, profile, question) {
+  for (const a of admins()) send(a, 'support_question', { ...E.supportQuestion(a, tradie, profile, question), replyTo: tradie.email });
+}
+
 function adminAlert(text) {
   console.warn('Admin alert:', text);
   for (const a of admins()) send(a, 'admin_alert', E.adminAlert(a, text));
@@ -283,7 +288,7 @@ module.exports = {
   ...Object.fromEntries(
     Object.entries({
       jobPosted, quoteReceived, jobClosed, reviewReceived, reviewConfirm, reviewToCheck, outsideReviewApproved, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded, newMessage,
-      tradieReviewed, tradieSubmitted, licenceAdded, jobOpened, jobBoosted, jobInvite, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert,
+      tradieReviewed, tradieSubmitted, licenceAdded, jobOpened, jobBoosted, jobInvite, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert, supportQuestion,
     }).map(([k, fn]) => [k, safe(fn)]),
   ),
   admins,

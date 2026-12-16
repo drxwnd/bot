@@ -120,6 +120,18 @@ addColumn('jobs', 'awarded_at', 'TEXT');
 addColumn('jobs', 'alerted', 'INTEGER');
 // Tradebench Pro and Boost (src/pro.js). pro_until: paid up to (plus a day's grace, see pro.js).
 addColumn('tradie_profiles', 'pro_until', 'TEXT');
+// Why the admin turned a tradie down (shown to them), and their questions to support about it.
+addColumn('tradie_profiles', 'reject_reason', 'TEXT');
+addColumn('tradie_profiles', 'rejected_at', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS support_questions (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS support_questions_user ON support_questions (user_id, created_at)');
+
 // The ABN we checked on the ABR. ABN is optional; the Verified badge needs a checked one
 // (abn_checked = abn). Tradies approved before ABN was optional had theirs checked on approval.
 if (!db.prepare('PRAGMA table_info(tradie_profiles)').all().some((c) => c.name === 'abn_checked')) {

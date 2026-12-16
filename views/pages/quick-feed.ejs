@@ -1,0 +1,49 @@
+<%- include('../partials/head') %>
+<div class="wrap page">
+  <div class="page-head" style="padding-top:0">
+    <span class="eyebrow">Small jobs, quick cash</span>
+    <h1>Quick jobs</h1>
+    <p>Small jobs customers have just posted: oven swaps, taps, light fittings and the like. The scope's set, so you can price them fast. The customer's payment is held before you start.</p>
+  </div>
+
+  <% if (!profile) { %>
+    <div class="notice info" style="margin-bottom:24px">Add your <a href="/dashboard/profile">business details</a> (trades and areas) and we'll put the quick jobs you can take at the top.</div>
+  <% } %>
+
+  <section class="quick-feed" aria-labelledby="feed-yours">
+    <h2 id="feed-yours"><%= profile ? 'For your trades and areas' : 'Open quick jobs' %> <span class="muted" style="font-weight:400">(<%= profile ? yours.length : yours.length + others.length %>)</span></h2>
+    <% const main = profile ? yours : yours.concat(others); %>
+    <% if (main.length) { %>
+      <div class="job-rows">
+        <% main.forEach(job => { %>
+          <div class="feed-item">
+            <% if (job.quoted) { %><span class="feed-kind">You've quoted on this</span><% } %>
+            <%- include('../partials/job-row', { job, showDesc: true }) %>
+          </div>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <div class="empty">
+        <p><strong>No quick jobs for you right now.</strong> We email you as soon as one is posted for your trades and areas.</p>
+        <p class="small muted">Not seeing any? Check your <a href="/dashboard/profile">trades and areas</a><% if (profile) { %> and <a href="/dashboard/licences">licences</a><% } %>.</p>
+      </div>
+    <% } %>
+  </section>
+
+  <% if (profile && others.length) { %>
+    <section class="quick-feed" aria-labelledby="feed-others" style="margin-top:36px">
+      <h2 id="feed-others">Other quick jobs <span class="muted" style="font-weight:400">(<%= others.length %>)</span></h2>
+      <p class="small muted">Outside your trades, areas or licences. Add them to your profile to quote on these.</p>
+      <div class="job-rows is-muted">
+        <% others.forEach(job => { %>
+          <div class="feed-item">
+            <%- include('../partials/job-row', { job, showDesc: false }) %>
+          </div>
+        <% }) %>
+      </div>
+    </section>
+  <% } %>
+
+  <p class="muted" style="margin-top:28px"><a href="/jobs">Browse all jobs</a>, big and small.</p>
+</div>
+<%- include('../partials/foot') %>

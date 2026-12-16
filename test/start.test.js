@@ -403,3 +403,30 @@ test('a job can be posted without details', async () => {
   res = await b.get(`/jobs/${job.id}`);
   assert.match(res.text, /No extra details yet/);
 });
+
+test('quick jobs: tradies get a feed of posted quick jobs, customers get the menu', async () => {
+  const bcrypt = require('bcryptjs');
+  const hash = bcrypt.hashSync('longpassword', 4);
+  const cust = db.prepare("INSERT INTO users (email, password_hash, name, role, email_verified_at) VALUES ('qcust@test.local', ?, 'Quinn', 'customer', datetime('now'))").run(hash).lastInsertRowid;
+  const tid = db.prepare("INSERT INTO users (email, password_hash, name, role, email_verified_at) VALUES ('qtradie@test.local', ?, 'Tess', 'tradie', datetime('now'))").run(hash).lastInsertRowid;
+  db.prepare("INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status, insurance_expiry) VALUES (?, 'Tess Tiling', '', 'housing', 'tiling', 'northern', 'approved', '2030-01-01')").run(tid);
+  const add = (title, trade, region, quick) => db.prepare("INSERT INTO jobs (customer_id, sector, title, trade, suburb, postcode, address, region, description, budget, timing, quick) VALUES (?, 'housing', ?, ?, 'Morley', '6062', '1 Test St, Morley WA 6062', ?, '', 'under-500', 'flexible', ?)").run(cust, title, trade, region, quick);
+  add('Feed tile job', 'tiling', 'northern', 'cracked-tiles');
+  add('Feed far tile job', 'tiling', 'southern', 'cracked-tiles');
+  add('Feed big ordinary job', 'tiling', 'northern', null);
+  const t = browser();
+  await t.get('/login');
+  await t.post('/login', { email: 'qtradie@test.local', password: 'longpassword' });
+  const page = (await t.get('/quick-jobs')).text;
+  const yours = page.slice(page.indexOf('For your trades and areas'), page.indexOf('Other quick jobs'));
+  assert.match(yours, /Feed tile job/);
+  assert.doesNotMatch(yours, /Feed far tile job/);
+  assert.match(page.slice(page.indexOf('Other quick jobs')), /Feed far tile job/);
+  assert.doesNotMatch(page, /Feed big ordinary job/);
+  assert.doesNotMatch(page, /Use this/);
+  // Customers still get the menu of quick jobs to post.
+  const c = browser();
+  await c.get('/login');
+  await c.post('/login', { email: 'qcust@test.local', password: 'longpassword' });
+  assert.match((await c.get('/quick-jobs')).text, /Use this/);
+});

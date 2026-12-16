@@ -22,7 +22,7 @@ const userByEmail = (email) => one('SELECT id, name, role, email FROM users WHER
 
 // Who you can view the site as. Each is a demo account (scripts/demo.js); `visitor` is logged out.
 function people() {
-  const pending = one("SELECT u.email FROM users u JOIN tradie_profiles p ON p.user_id = u.id WHERE p.status = 'pending' LIMIT 1");
+  const pending = one("SELECT u.email FROM users u JOIN tradie_profiles p ON p.user_id = u.id WHERE p.status != 'approved' ORDER BY p.status = 'pending' DESC LIMIT 1");
   return [
     { key: 'visitor', label: 'Visitor (not logged in)', email: null },
     { key: 'homeowner', label: 'Sarah, homeowner', email: 'sarah@demo.local' },

@@ -266,13 +266,13 @@ const T = {
       button: { label: 'Set up payouts', href: url('/dashboard/payouts') },
     }),
 
-  tradieRejected: (tradie, business) =>
+  tradieRejected: (tradie, business, reason = '') =>
     layout({
       subject: `About your ${config.siteName} application`,
       heading: "We couldn't approve your account yet",
       lines: [
-        `We weren't able to confirm everything for ${business}. Usually it's an ABN that doesn't match the business name, or insurance that's expired or missing.`,
-        "Check your details and save them again, or reply to this email and we'll tell you what's missing.",
+        reason ? `We weren't able to approve ${business}. The reason: ${reason}` : `We weren't able to confirm everything for ${business}.`,
+        "Fix that on your business profile and save it, and we'll check it again, usually within a business day. Not sure what's wrong? Use \"Ask us why\" on that page, or reply to this email.",
       ],
       button: { label: 'Update your details', href: url('/dashboard/profile') },
     }),
@@ -509,6 +509,19 @@ const T = {
         "Check the number on your licence, including any letters at the start, and add it again. If you think it's right, reply to this email and we'll sort it out.",
       ],
       button: { label: 'Update your licence', href: url('/dashboard/licences') },
+    }),
+
+  supportQuestion: (admin, tradie, profile, question) =>
+    layout({
+      subject: `${profile.business_name} asked why they were turned down`,
+      heading: 'A tradie has a question',
+      lines: [
+        `${tradie.name} from ${profile.business_name} asked:`,
+        `"${question}"`,
+        profile.reject_reason ? `You turned them down because: ${profile.reject_reason}` : 'No reason was saved when they were turned down.',
+        'Reply to this email to answer them: it goes straight to them.',
+      ],
+      button: { label: 'Open Tradies', href: url('/admin/tradies') },
     }),
 
   adminAlert: (admin, text) =>

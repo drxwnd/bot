@@ -56,6 +56,7 @@ const q = {
       COALESCE(SUM(CASE WHEN status = 'held' THEN amount_cents + customer_fee_cents END), 0) AS held,
       COALESCE(SUM(CASE WHEN status = 'released' THEN amount_cents END), 0) AS volume
     FROM payments`),
+  supportQuestions: db.prepare("SELECT body, created_at FROM support_questions WHERE user_id = ? ORDER BY created_at DESC LIMIT 3"),
   setStatus: db.prepare(`
     UPDATE tradie_profiles SET status = ?, approved_at = CASE WHEN ? = 'approved' THEN datetime('now') ELSE approved_at END
     WHERE user_id = ?`),
@@ -223,6 +224,7 @@ router.get('/tradies', (req, res) => {
   const tradies = q.tradies.all().map((t) => ({
     ...t,
     licences: licences.forTradie(t.user_id),
+    questions: q.supportQuestions.all(t.user_id),
     needs: licences.tradeStatus(t.user_id, t.trades.split(',')).filter((s) => s.status === 'missing' || s.status === 'rejected'),
   }));
   res.render('pages/admin', { title: 'Tradies', section: 'tradies', dashNav: 'tradies', tradies });
@@ -373,7 +375,14 @@ router.post('/tradies/:id/:action', (req, res, next) => {
     flash(req, 'error', "This tradie hasn't confirmed their email yet, so they can't be approved. They can send a new link from their Account page.");
     return res.redirect('/admin/tradies');
   }
-  if (status === 'approved') db.prepare("UPDATE tradie_profiles SET abn_checked = NULLIF(abn, '') WHERE user_id = ?").run(id);
+  // A rejection says why, so the tradie knows what to fix.
+  const reason = String(req.body.reason || '').trim().slice(0, 300);
+  if (status === 'rejected' && !reason) {
+    flash(req, 'error', 'Say why you are turning them down, so they know what to fix.');
+    return res.redirect('/admin/tradies');
+  }
+  if (status === 'approved') db.prepare("UPDATE tradie_profiles SET abn_checked = NULLIF(abn, ''), reject_reason = NULL, rejected_at = NULL WHERE user_id = ?").run(id);
+  else db.prepare("UPDATE tradie_profiles SET reject_reason = ?, rejected_at = datetime('now') WHERE user_id = ?").run(reason, id);
   if (q.setStatus.run(status, status, id).changes) {
     notify.tradieReviewed(id, status);
     // Their public profile appears (approved) or goes away (rejected).

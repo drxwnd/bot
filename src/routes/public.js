@@ -84,7 +84,37 @@ for (const sector of C.SECTORS.filter((s) => s.path)) {
 
 // Quick jobs: small jobs with a set scope, like an oven swap. Each one opens a prefilled job form.
 const quickjobs = require('../quickjobs');
+const licences = require('../licences');
 const openQuick = db.prepare("SELECT quick, COUNT(*) AS n FROM jobs WHERE status = 'open' AND quick IS NOT NULL GROUP BY quick");
+// Tradies (and their staff) get a feed of open quick jobs instead: ones they can take first.
+const quickFeed = db.prepare(`
+  SELECT j.id, j.sector, j.title, j.trade, j.suburb, j.region, j.budget, j.timing, j.quick, j.description, j.created_at,
+    (SELECT COUNT(*) FROM quotes WHERE job_id = j.id AND status != 'withdrawn') AS quote_count,
+    (SELECT COUNT(*) FROM job_photos WHERE job_id = j.id) AS photo_count,
+    COALESCE(j.boosted_until > datetime('now'), 0) AS boosted, j.early_until,
+    EXISTS (SELECT 1 FROM quotes WHERE job_id = j.id AND tradie_id = @uid AND status != 'withdrawn') AS quoted
+  FROM jobs j
+  WHERE j.status = 'open' AND j.quick IS NOT NULL AND j.customer_id != @uid
+  ORDER BY boosted DESC, j.created_at DESC LIMIT 200`);
+const tradieProfile = db.prepare('SELECT trades, regions, sectors, status FROM tradie_profiles WHERE user_id = ?');
+const inList = (list, v) => String(list || '').split(',').includes(v);
+
+router.get('/quick-jobs', (req, res, next) => {
+  if (!req.user || !req.account || req.account.owner.role !== 'tradie' || req.query.menu) return next();
+  const uid = req.account.ownerId;
+  const profile = tradieProfile.get(uid);
+  const canWork = licences.workChecker(uid);
+  const jobs = quickFeed.all({ uid });
+  const yours = [];
+  const others = [];
+  for (const j of jobs) {
+    const fits = profile && (inList(profile.trades, j.trade) || j.trade === 'other') && inList(profile.regions, j.region) && inList(profile.sectors, j.sector) && canWork(j.trade);
+    (fits ? yours : others).push(j);
+  }
+  res.locals.robots = 'noindex, follow';
+  res.render('pages/quick-feed', { title: 'Quick jobs to quote on', profile, yours, others, quickName: quickjobs.quickName });
+});
+
 router.get('/quick-jobs', (req, res) => {
   const open = Object.fromEntries(openQuick.all().map((r) => [r.quick, r.n]));
   // ?q= is the search box (without JavaScript it's done here; with it, the page filters as you type).

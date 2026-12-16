@@ -179,14 +179,25 @@
               <div class="licence-line"><%= t.insurer %>, exp. <%= t.insurance_expiry %></div>
             </td>
             <td class="small"><%= t.name %><br><a href="mailto:<%= t.email %>"><%= t.email %></a> <% if (t.email_verified_at) { %><span class="tag verified">confirmed</span><% } else { %><span class="tag pending">not confirmed</span><% } %><br><%= t.phone %></td>
-            <td><span class="tag <%= t.status %>"><%= t.status %></span><% if (t.payouts_enabled) { %><br><span class="small muted">payouts on</span><% } %></td>
+            <td><span class="tag <%= t.status %>"><%= t.status %></span><% if (t.payouts_enabled) { %><br><span class="small muted">payouts on</span><% } %>
+              <% if (t.status === 'rejected' && t.reject_reason) { %><div class="small muted" style="margin-top:6px;max-width:220px">Reason: <%= t.reject_reason %></div><% } %>
+              <% t.questions.forEach(qn => { %><div class="admin-question small"><strong>They asked</strong> (<%= ago(qn.created_at) %>): <%= qn.body %><br><a href="mailto:<%= t.email %>?subject=<%= encodeURIComponent('About your ' + siteName + ' profile') %>">Reply by email</a></div><% }) %>
+            </td>
             <td>
               <div class="actions">
                 <% if (t.status !== 'approved') { %>
                   <form method="post" action="/admin/tradies/<%= t.user_id %>/approve"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small">Approve</button></form>
                 <% } %>
                 <% if (t.status !== 'rejected') { %>
-                  <form method="post" action="/admin/tradies/<%= t.user_id %>/reject" data-confirm="Reject <%= t.business_name %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost small">Reject</button></form>
+                  <details class="reject-box">
+                    <summary class="btn ghost small">Reject</summary>
+                    <form method="post" action="/admin/tradies/<%= t.user_id %>/reject" data-confirm="Reject <%= t.business_name %>? They'll be emailed the reason and asked to fix their profile.">
+                      <input type="hidden" name="_csrf" value="<%= csrf %>">
+                      <label class="small" for="reason-<%= t.user_id %>">Why? They'll see this.</label>
+                      <textarea id="reason-<%= t.user_id %>" name="reason" rows="3" maxlength="300" required placeholder="e.g. Your insurance expired in March. Add your new certificate's expiry date."></textarea>
+                      <button class="btn small">Reject and email them</button>
+                    </form>
+                  </details>
                 <% } %>
               </div>
             </td>

@@ -303,3 +303,42 @@ test('customers are warned before accepting a quote from a tradie who is not ver
   assert.doesNotMatch(card('Abby Tiling'), /not verified|isn't verified/i);
   assert.match(card('Abby Tiling'), /class="tag verified">Verified/);
 });
+
+test('a turned-down tradie sees why, must change something to resubmit, and can ask support', async () => {
+  const t = makeUser('tradie', 'Rae');
+  db.prepare(`INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status, insurer, insurance_expiry)
+    VALUES (?, 'Rae Tiling', '', 'housing', 'tiling', 'northern', 'pending', 'QBE', '2020-01-01')`).run(t.id);
+  const a = await login(makeUser('admin').email);
+  await a.get('/admin/tradies');
+  // A reason is needed.
+  await a.post(`/admin/tradies/${t.id}/reject`, { reason: '' });
+  assert.strictEqual(one('SELECT status FROM tradie_profiles WHERE user_id = ?', t.id).status, 'pending');
+  await a.post(`/admin/tradies/${t.id}/reject`, { reason: 'Your insurance expired in 2020.' });
+  let p = one('SELECT * FROM tradie_profiles WHERE user_id = ?', t.id);
+  assert.strictEqual(p.status, 'rejected');
+  const mail = one("SELECT body_text FROM emails WHERE kind = 'tradie_rejected' AND to_email = ? ORDER BY id DESC", t.email);
+  assert.match(mail.body_text, /Your insurance expired in 2020/);
+
+  const b = await login(t.email);
+  let page = await b.get('/dashboard/profile');
+  assert.match(page.text, /We couldn&#39;t approve your profile|We couldn't approve your profile/);
+  assert.match(page.text, /Your insurance expired in 2020/);
+  assert.match(page.text, /Ask us why/);
+  const form = { name: 'Rae', phone: '0400 000 000', business_name: 'Rae Tiling', abn: '', sectors: 'housing', trades: 'tiling', regions: 'northern', insurer: 'QBE', insurance_expiry: '2020-01-01' };
+  // Unchanged: refused.
+  let res = await b.post('/dashboard/profile', form);
+  assert.strictEqual(res.status, 400);
+  assert.match(res.text, /Nothing(&#39;|')s changed/);
+  // Ask support: saved, emailed to admins with replies going to the tradie.
+  res = await b.post('/dashboard/profile/ask', { question: 'My insurance is current, what else?' });
+  assert.strictEqual(res.status, 302);
+  assert.strictEqual(one('SELECT COUNT(*) AS n FROM support_questions WHERE user_id = ?', t.id).n, 1);
+  assert.ok(one("SELECT 1 AS x FROM emails WHERE kind = 'support_question' ORDER BY id DESC"));
+  assert.match((await a.get('/admin/tradies')).text, /My insurance is current, what else\?/);
+  // Changed: back to pending, reason cleared.
+  res = await b.post('/dashboard/profile', { ...form, insurance_expiry: '2030-01-01' });
+  assert.strictEqual(res.status, 302);
+  p = one('SELECT * FROM tradie_profiles WHERE user_id = ?', t.id);
+  assert.strictEqual(p.status, 'pending');
+  assert.strictEqual(p.reject_reason, null);
+});
