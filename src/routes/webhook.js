@@ -13,6 +13,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
     event = payments.constructWebhookEvent(req.body, req.get('stripe-signature'));
   } catch (err) {
     console.warn('Stripe webhook signature check failed:', err.message);
+    require('../security').record(req, 'webhook_bad_signature', String(err.message).slice(0, 120));
     return res.sendStatus(400);
   }
 

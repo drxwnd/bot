@@ -5142,3 +5142,22 @@ select.just-filled {
   background: var(--warn-bg);
   max-width: 260px;
 }
+
+/* Admin security page. */
+.sec-h {
+  font-size: 1.1rem;
+  margin: 0 0 10px;
+}
+.sec-counts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sec-counts li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.92rem;
+}
+tr.sec-blocked td {
+  background: var(--bad-bg);
+}

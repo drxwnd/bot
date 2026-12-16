@@ -13,6 +13,9 @@ const twostep = require('../twostep');
 const verification = require('../verification');
 const passwords = require('../passwords');
 
+const security = require('../security');
+const masked = (e) => { const [u, d] = String(e).split('@'); return d ? `${u.slice(0, 2)}***@${d}` : `${u.slice(0, 2)}***`; };
+
 const router = express.Router();
 
 const findByEmail = db.prepare('SELECT * FROM users WHERE email = ?');
@@ -86,6 +89,7 @@ router.post('/login', loginLimit, async (req, res) => {
   const page = (status, error) => res.status(status).render('pages/login', { title: 'Log in', next: req.body.next, email, error });
 
   if (rec.n >= 8 || forEmail.n >= EMAIL_FAILURES) {
+    security.record(req, 'login_throttled', masked(email));
     return page(429, 'Too many attempts. Wait 15 minutes and try again, or reset your password.');
   }
   if (hashing >= MAX_HASHING) {
@@ -105,7 +109,10 @@ router.post('/login', loginLimit, async (req, res) => {
   } finally {
     hashing -= 1;
   }
-  if (!ok || !user) return page(401, "That email and password don't match.");
+  if (!ok || !user) {
+    security.record(req, user && user.role === 'admin' ? 'admin_login_failed' : 'login_failed', masked(email));
+    return page(401, "That email and password don't match.");
+  }
 
   attempts.delete(ipEmail);
   forEmail.n = Math.max(0, forEmail.n - 1);
@@ -149,10 +156,13 @@ router.post('/login/2step', loginLimit, (req, res) => {
   // be guessed at that rate.
   const rec = throttled(`2step|${p.uid}`);
   if (rec.n >= 6) {
+    security.record(req, 'login_throttled', 'two-step codes');
     return res.status(429).render('pages/twostep-login', { title: 'Two-step login', error: 'Too many wrong codes. Wait 15 minutes and try again.' });
   }
   if (!twostep.check(p.uid, req.body.code)) {
     rec.n += 1;
+    const who = resets.user.get(p.uid);
+    security.record(req, who && who.role === 'admin' ? 'admin_twostep_failed' : 'twostep_failed', who ? masked(who.email) : '');
     return res.status(401).render('pages/twostep-login', { title: 'Two-step login', error: "That code didn't work. Check your app and try the newest code." });
   }
   attempts.delete(`2step|${p.uid}`);
@@ -168,6 +178,7 @@ router.get('/verify-email/:token', (req, res) => {
   res.locals.robots = 'noindex, nofollow';
   const id = verification.use(req.params.token);
   if (!id) {
+    security.record(req, 'bad_link', 'confirm-email link');
     return res.status(404).render('pages/error', {
       title: 'Link expired',
       message: 'That link has expired or has already been used. Log in and send a new one from your account page.',
@@ -272,6 +283,7 @@ function loadReset(req, res, next) {
   // A login that's been disabled (a removed team member) can't be brought back with an old link.
   if (req.reset && resets.user.get(req.reset.user_id).password_hash === '!') req.reset = null;
   if (!req.reset) {
+    security.record(req, 'bad_link', 'password reset link');
     return res.status(404).render('pages/error', {
       title: 'Link expired',
       message: 'That reset link has expired or has already been used. Ask for a new one from the log in page.',

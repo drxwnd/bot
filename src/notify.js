@@ -256,6 +256,12 @@ function supportQuestion(tradie, profile, question) {
   for (const a of admins()) send(a, 'support_question', { ...E.supportQuestion(a, tradie, profile, question), replyTo: tradie.email });
 }
 
+// Someone looks to be attacking the site (src/security.js decides when, and how often).
+function securityAlert(text) {
+  console.warn('Security alert:', text);
+  for (const a of admins()) send(a, 'security_alert', E.securityAlert(a, text));
+}
+
 function adminAlert(text) {
   console.warn('Admin alert:', text);
   for (const a of admins()) send(a, 'admin_alert', E.adminAlert(a, text));
@@ -288,7 +294,7 @@ module.exports = {
   ...Object.fromEntries(
     Object.entries({
       jobPosted, quoteReceived, jobClosed, reviewReceived, reviewConfirm, reviewToCheck, outsideReviewApproved, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded, newMessage,
-      tradieReviewed, tradieSubmitted, licenceAdded, jobOpened, jobBoosted, jobInvite, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert, supportQuestion,
+      tradieReviewed, tradieSubmitted, licenceAdded, jobOpened, jobBoosted, jobInvite, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert, supportQuestion, securityAlert,
     }).map(([k, fn]) => [k, safe(fn)]),
   ),
   admins,

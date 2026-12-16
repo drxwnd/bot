@@ -331,6 +331,57 @@
     </table>
   </div>
 
+<% } else if (section === 'security') { %>
+  <div class="dash-head"><h1>Security</h1></div>
+  <p class="muted" style="max-width:720px">Suspicious things people have tried on the site. Each address gets points for them (shown in brackets below); <%= sec.blockAt %> points in an hour blocks it for an hour, and you get an email. Logged-in admins are never blocked. Most of this is automatic scanners that try every website: nothing to do unless it's aimed at an admin account or keeps coming back.</p>
+
+  <% if (sec.blocked.length) { %>
+    <h2 class="sec-h">Blocked right now</h2>
+    <div class="table-wrap" style="margin-bottom:32px"><table>
+      <thead><tr><th>Address</th><th>Why</th><th>Until (UTC)</th><th></th></tr></thead>
+      <tbody>
+        <% sec.blocked.forEach(b => { %>
+          <tr><td class="mono"><%= b.ip %></td><td class="small"><%= b.reason %></td><td class="small"><%= b.until %></td>
+            <td><form method="post" action="/admin/security/unblock" data-confirm="Unblock <%= b.ip %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="ip" value="<%= b.ip %>"><button class="btn ghost small">Unblock</button></form></td></tr>
+        <% }) %>
+      </tbody>
+    </table></div>
+  <% } %>
+
+  <div class="split" style="gap:40px;margin-bottom:32px">
+    <section>
+      <h2 class="sec-h">Last 24 hours</h2>
+      <% if (!sec.counts.length) { %><p class="muted">Nothing suspicious. 👍</p><% } %>
+      <ul class="sec-counts">
+        <% sec.counts.forEach(c => { %><li><strong><%= c.n %></strong> <%= c.label %></li><% }) %>
+      </ul>
+    </section>
+    <section>
+      <h2 class="sec-h">Busiest addresses, last 24 hours</h2>
+      <% if (!sec.topIps.length) { %><p class="muted">None.</p><% } %>
+      <ul class="sec-counts">
+        <% sec.topIps.forEach(t => { %><li><span class="mono"><%= t.ip %></span> <span class="muted">(<%= t.score %> points, <%= t.n %> events, last <%= ago(t.last) %>)</span></li><% }) %>
+      </ul>
+    </section>
+  </div>
+
+  <h2 class="sec-h">Latest events</h2>
+  <div class="table-wrap" style="margin-bottom:48px"><table>
+    <thead><tr><th>When</th><th>What</th><th>Address</th><th>Page</th><th>Detail</th></tr></thead>
+    <tbody>
+      <% if (!sec.recent.length) { %><tr><td colspan="5" class="muted">Nothing recorded yet.</td></tr><% } %>
+      <% sec.recent.forEach(e => { %>
+        <tr class="<%= e.kind === 'blocked' ? 'sec-blocked' : '' %>">
+          <td class="small"><%= ago(e.created_at) %></td>
+          <td class="small"><%= e.label %><% if (e.score) { %> <span class="muted">(<%= e.score %>)</span><% } %></td>
+          <td class="mono small"><%= e.ip %></td>
+          <td class="small mono"><%= e.method || '' %> <%= e.path || '' %></td>
+          <td class="small"><%= e.detail || '' %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+
 <% } else if (section === 'setup') { %>
   <div class="dash-head"><h1>Set-up and growth</h1></div>
   <div class="split" style="margin:0 0 40px;gap:40px">

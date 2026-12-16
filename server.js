@@ -16,6 +16,7 @@ const { PHOTOS } = require('./src/photos');
 const db = require('./src/db');
 const mailer = require('./src/mailer');
 const uploads = require('./src/uploads');
+const security = require('./src/security');
 
 const app = express();
 
@@ -119,6 +120,8 @@ app.use(
   }),
 );
 app.use(loadSession);
+// Blocked addresses are turned away here, and attack strings in links are noted (src/security.js).
+app.use(security.guard);
 app.use(require('./src/source').capture);
 // A device id cookie, and which IPs/devices logged-in people use (to spot businesses reviewing themselves).
 app.use(require('./src/reviewguard').deviceMiddleware);
@@ -142,6 +145,7 @@ app.use((req, res, next) => {
   if (req.method === 'POST' && req.path === '/unsubscribe/one-click') return next();
   if (!req.is('multipart/form-data')) return verifyCsrf(req, res, next);
   if (req.method === 'POST' && MULTIPART_ROUTES.some((re) => re.test(req.path))) return next();
+  security.record(req, 'csrf', 'file upload form sent to a page that takes no files');
   res.status(403).render('pages/error', { title: 'Form expired', message: 'That form timed out. Go back, refresh the page and try again.' });
 });
 
@@ -162,6 +166,11 @@ app.use(require('./src/routes/dashboard'));
 app.use('/admin', require('./src/routes/admin'));
 
 app.use((req, res) => {
+  // Scanners asking for .env, wp-admin and the like: noted, and they get a bare 404.
+  if (security.looksLikeProbe(req.path)) {
+    security.record(req, 'probe', req.path.slice(0, 120));
+    return res.status(404).type('text').send('Not found');
+  }
   // A logged-in person on a dashboard address that doesn't exist (an old link, or a page for a
   // different kind of account) goes to their own dashboard rather than a dead end.
   if (req.user && req.method === 'GET' && /^\/(dashboard|work|team|invoices|admin)(\/|$)/.test(req.path)) {
@@ -218,6 +227,7 @@ if (require.main === module) {
   require('./src/reminders').start();
   require('./src/backup').start();
   require('./src/pro').start();
+  security.start();
 
   // Deploys send SIGTERM. Finish requests in flight and any emails being sent, then close the database cleanly.
   const shutdown = (signal) => {

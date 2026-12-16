@@ -1,6 +1,8 @@
 const crypto = require('crypto');
 const db = require('./db');
 const { can, ROLE_NAMES } = require('./permissions');
+// Loaded first so its tables exist for the admin counts below.
+require('./security');
 
 const getUser = db.prepare("SELECT id, email, name, phone, role, company, admin_level, session_key, email_verified_at, totp_enabled_at, password_hash = '!' AS disabled FROM users WHERE id = ?");
 const getProfile = db.prepare('SELECT * FROM tradie_profiles WHERE user_id = ?');
@@ -90,7 +92,8 @@ const adminCountsQ = db.prepare(`
     (SELECT COUNT(*) FROM tradie_licences WHERE status = 'pending') AS licences,
     (SELECT COUNT(*) FROM reviews WHERE status = 'pending') + (SELECT COUNT(*) FROM outside_reviews WHERE status = 'pending') AS reviews,
     (SELECT COUNT(*) FROM payments WHERE disputed = 1) AS disputes,
-    (SELECT COUNT(*) FROM emails WHERE status = 'failed' AND created_at > datetime('now', '-7 days')) AS failedEmails`);
+    (SELECT COUNT(*) FROM emails WHERE status = 'failed' AND created_at > datetime('now', '-7 days')) AS failedEmails,
+    (SELECT COUNT(*) FROM blocked_ips WHERE until > datetime('now')) AS blocked`);
 
 // Log a user in: a fresh CSRF token and the user's current session key.
 const keyFor = db.prepare('SELECT session_key FROM users WHERE id = ?');
@@ -143,6 +146,7 @@ function verifyCsrf(req, res, next) {
   const sent = String((req.body && req.body._csrf) || req.get('x-csrf-token') || '');
   const expected = req.session.csrf;
   if (expected && safeEqual(sent, expected)) return next();
+  require('./security').record(req, 'csrf', sent ? 'wrong form token' : 'no form token');
   res.status(403).render('pages/error', {
     title: 'Form expired',
     message: 'That form timed out. Go back, refresh the page and try again.',
@@ -161,6 +165,7 @@ function notForYou(req, res, message) {
     flash(req, 'info', "That page isn't part of your account, so here's your dashboard.");
     return res.redirect(homeFor(req.user));
   }
+  require('./security').record(req, 'forbidden', message.slice(0, 120));
   res.status(403).render('pages/error', { title: 'Not available', message });
 }
 
@@ -174,6 +179,7 @@ function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) return requireLogin(req, res, next);
     if (roles.includes(req.user.role)) return next();
+    if (roles.includes('admin')) require('./security').record(req, 'admin_probe', `a ${req.user.role} account`);
     notForYou(req, res, "Your account doesn't have access to that page.");
   };
 }

@@ -524,6 +524,17 @@ const T = {
       button: { label: 'Open Tradies', href: url('/admin/tradies') },
     }),
 
+  securityAlert: (admin, text) =>
+    layout({
+      subject: `Security alert: ${text.slice(0, 70)}`,
+      heading: 'Someone may be trying to break in',
+      lines: [
+        text,
+        "Most of the time this is an automatic scanner and the site has already turned it away: you don't need to do anything. Worth a look if it's an admin account, a fake Stripe notice, or it keeps happening.",
+      ],
+      button: { label: 'Open the security page', href: url('/admin/security') },
+    }),
+
   adminAlert: (admin, text) =>
     layout({
       subject: `Needs a look: ${text.slice(0, 70)}`,

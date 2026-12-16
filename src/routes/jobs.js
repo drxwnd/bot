@@ -321,7 +321,10 @@ router.post(
 // Address suggestions as the customer types (src/address.js).
 router.get('/api/address', async (req, res) => {
   // Each lookup may cost money (Google) or lean on a free service (Photon): 400 an hour per person.
-  if (!hit(`address|${ipKey(req.ip)}`, 400, 60 * 60 * 1000)) return res.status(429).json({ suggestions: [] });
+  if (!hit(`address|${ipKey(req.ip)}`, 400, 60 * 60 * 1000)) {
+    require('../security').record(req, 'rate_limited', 'address lookup');
+    return res.status(429).json({ suggestions: [] });
+  }
   const session = /^[A-Za-z0-9-]{8,64}$/.test(req.query.s || '') ? req.query.s : '';
   res.set('Cache-Control', 'private, max-age=3600');
   res.json({ suggestions: await address.suggest(req.query.q, session) });

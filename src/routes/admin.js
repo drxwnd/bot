@@ -245,6 +245,17 @@ router.get('/emails', (req, res) => {
   res.render('pages/admin', { title: 'Emails', section: 'emails', dashNav: 'emails', emails: q.emails.all() });
 });
 
+// Attacks: what's been tried, from where, and who's blocked (src/security.js).
+router.get('/security', (req, res) => {
+  res.render('pages/admin', { title: 'Security', section: 'security', dashNav: 'security', sec: require('../security').overview() });
+});
+
+router.post('/security/unblock', (req, res) => {
+  const ip = String(req.body.ip || '').slice(0, 64);
+  if (require('../security').unblock(ip)) flash(req, 'success', `Unblocked ${ip}.`);
+  res.redirect('/admin/security');
+});
+
 router.get('/setup', (req, res) => {
   res.render('pages/admin', {
     title: 'Set-up and growth', section: 'setup', dashNav: 'setup',

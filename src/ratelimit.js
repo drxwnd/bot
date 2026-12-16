@@ -44,6 +44,7 @@ function limit(name, max, windowMs, onLimit) {
   return (req, res, next) => {
     if (req.method !== 'POST') return next();
     if (hit(`${name}|${ipKey(req.ip)}`, max, windowMs)) return next();
+    require('./security').record(req, 'rate_limited', name);
     res.status(429);
     if (onLimit) return onLimit(req, res);
     res.render('pages/error', { title: 'Slow down', message: 'Too many tries in a short time. Wait a while and try again.' });

@@ -15,6 +15,7 @@
     items.push({ key: 'reviews', href: '/admin/reviews', label: 'Reviews' + n('reviews') });
     items.push({ key: 'emails', href: '/admin/emails', label: 'Emails' + n('failedEmails') });
     items.push({ key: 'setup', href: '/admin/setup', label: 'Set-up and growth' });
+    items.push({ key: 'security', href: '/admin/security', label: 'Security' + n('blocked') });
   } else if (user.role === 'tradie' && !can('quote')) {
     // Workers on a tradie's account only see the jobs given to them.
     items.push({ key: 'work', href: '/work', label: 'My jobs' });
