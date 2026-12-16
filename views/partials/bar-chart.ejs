@@ -19,6 +19,9 @@
   const y = (v) => T + plotH - (v / top) * plotH;
   const lastWithValue = months.map(m => val(m) > 0).lastIndexOf(true);
   const maxIndex = months.findIndex(m => val(m) === maxVal && maxVal > 0);
+  // Long series (days) label every few columns, counting back from the newest so it's always labelled.
+  const every = typeof labelEvery !== 'undefined' ? labelEvery : 1;
+  const showLabel = (i) => (months.length - 1 - i) % every === 0;
 %>
 <figure class="chart">
   <svg viewBox="0 0 <%= W %> <%= H %>" role="img" aria-label="<%= label %>">
@@ -35,7 +38,7 @@
         <rect class="hit" x="<%= L + band * i %>" y="<%= T %>" width="<%= band %>" height="<%= plotH %>"/>
         <% if (h > 0) { %><path d="M<%= x %>,<%= T + plotH %> V<%= by + r %> Q<%= x %>,<%= by %> <%= x + r %>,<%= by %> H<%= x + bw - r %> Q<%= x + bw %>,<%= by %> <%= x + bw %>,<%= by + r %> V<%= T + plotH %> Z"/><% } %>
         <% if (h > 0 && (i === maxIndex || i === lastWithValue)) { %><text x="<%= cx %>" y="<%= by - 6 %>" class="val" text-anchor="middle"><%= short(Math.round(val(m))) %></text><% } %>
-        <text x="<%= cx %>" y="<%= H - 8 %>" class="tick" text-anchor="middle"><%= m.label %></text>
+        <% if (showLabel(i)) { %><text x="<%= cx %>" y="<%= H - 8 %>" class="tick" text-anchor="middle"><%= m.label %></text><% } %>
       </g>
     <% }) %>
   </svg>

@@ -12,7 +12,7 @@ const { can } = require('../permissions');
 const C = require('../constants');
 const { oneOf } = C;
 const messages = require('../messages');
-const { hasContactDetails, oneLine, lastMonths } = require('../helpers');
+const { hasContactDetails, oneLine, lastMonths, lastDays, money } = require('../helpers');
 const { limit } = require('../ratelimit');
 const config = require('../config');
 const twostep = require('../twostep');
@@ -132,6 +132,29 @@ function quoteState(qt) {
   return { key: 'open', label: 'Waiting on customer', cls: 'open' };
 }
 
+const viewsDaily = db.prepare("SELECT day, n FROM profile_views WHERE tradie_id = ? AND day > date('now', '-30 days')");
+const quotesMonthly = db.prepare(`
+  SELECT strftime('%Y-%m', created_at) AS month, COUNT(*) AS n, SUM(status = 'accepted') AS won FROM quotes
+  WHERE tradie_id = ? AND status != 'withdrawn' AND created_at >= date('now', 'start of month', '-5 months') GROUP BY month`);
+const customerSpend = db.prepare(`
+  SELECT strftime('%Y-%m', p.paid_at) AS month, SUM(p.amount_cents + p.customer_fee_cents) AS cents, COUNT(*) AS jobs
+  FROM payments p JOIN jobs j ON j.id = p.job_id
+  WHERE j.customer_id = ? AND p.status IN ('held', 'released') AND p.paid_at >= date('now', 'start of month', '-11 months') GROUP BY month`);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// Profile views for each of the last 30 days, and quotes sent in each of the last 6 months.
+function tradieCharts(id) {
+  const views = Object.fromEntries(viewsDaily.all(id).map((r) => [r.day, r.n]));
+  const quotes = Object.fromEntries(quotesMonthly.all(id).map((r) => [r.month, r]));
+  return {
+    views: lastDays(30).map((d) => ({ ...d, n: views[d.key] || 0, tip: `${d.long}: ${plural(views[d.key] || 0, 'profile view')}` })),
+    quotes: lastMonths(6).map((m) => {
+      const r = quotes[m.key] || { n: 0, won: 0 };
+      return { ...m, n: r.n, tip: `${m.long}: ${plural(r.n, 'quote')} sent, ${r.won} won` };
+    }),
+  };
+}
+
 const views = db.prepare(`
   SELECT COALESCE(SUM(n), 0) AS d30, COALESCE(SUM(CASE WHEN day > date('now', '-7 days') THEN n END), 0) AS d7
   FROM profile_views WHERE tradie_id = ? AND day > date('now', '-30 days')`);
@@ -189,7 +212,12 @@ router.get('/dashboard', requireLogin, (req, res) => {
   if (user.role === 'admin') return res.redirect('/admin');
 
   if (user.role === 'customer') {
-    return res.render('pages/dash-customer', { title: 'Dashboard', dashNav: 'overview', ...customerContext(req), threads: messages.inbox(req).slice(0, 4) });
+    const spend = Object.fromEntries(customerSpend.all(req.account.ownerId).map((r) => [r.month, r]));
+    const spent = lastMonths(12).map((m) => {
+      const r = spend[m.key] || { cents: 0, jobs: 0 };
+      return { ...m, cents: r.cents, tip: `${m.long}: ${money(r.cents)} paid for ${plural(r.jobs, 'job')}` };
+    });
+    return res.render('pages/dash-customer', { title: 'Dashboard', dashNav: 'overview', ...customerContext(req), threads: messages.inbox(req).slice(0, 4), spent });
   }
 
   // Workers only see the jobs assigned to them.
@@ -212,6 +240,7 @@ router.get('/dashboard', requireLogin, (req, res) => {
     toRate: q.toRate.all(req.account.ownerId),
     steps,
     views: views.get(req.account.ownerId),
+    charts: tradieCharts(req.account.ownerId),
     threads: messages.inbox(req).slice(0, 4),
     matches: approved
       ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 5 })

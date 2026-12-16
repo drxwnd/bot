@@ -10,6 +10,7 @@ const config = require('../config');
 const QRCode = require('qrcode');
 const guard = require('../reviewguard');
 const { feeFor, money, feeLabel, lastMonths } = require('../helpers');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const router = express.Router();
 router.use(requireRole('admin'));
@@ -104,6 +105,16 @@ const q = {
     WHERE u.role IN ('customer', 'tradie') AND u.password_hash != '!'
       AND NOT EXISTS (SELECT 1 FROM team_members m WHERE m.user_id = u.id AND m.status = 'active')
     ORDER BY u.created_at DESC, u.id DESC LIMIT 10`),
+  // For the charts: fees and money through the site by month, and jobs and quotes by month.
+  moneyByMonth: db.prepare(`
+    SELECT strftime('%Y-%m', released_at) AS month, SUM(fee_cents + customer_fee_cents) AS fees, SUM(amount_cents) AS volume, COUNT(*) AS jobs
+    FROM payments WHERE status = 'released' AND released_at >= date('now', 'start of month', '-11 months') GROUP BY month`),
+  jobsByMonth: db.prepare(`
+    SELECT strftime('%Y-%m', created_at) AS month, COUNT(*) AS n FROM jobs
+    WHERE created_at >= date('now', 'start of month', '-11 months') GROUP BY month`),
+  quotesByMonth: db.prepare(`
+    SELECT strftime('%Y-%m', created_at) AS month, COUNT(*) AS n FROM quotes
+    WHERE status != 'withdrawn' AND created_at >= date('now', 'start of month', '-11 months') GROUP BY month`),
   tradieForPayment: db.prepare(`
     SELECT tp.* FROM payments p JOIN quotes q ON q.id = p.quote_id
     JOIN tradie_profiles tp ON tp.user_id = q.tradie_id WHERE p.id = ?`),
@@ -136,6 +147,31 @@ const setupList = () => [
   ['Visitor stats', config.plausibleDomain ? `Plausible (${config.plausibleDomain})` : 'Off', Boolean(config.plausibleDomain)],
 ];
 
+// Twelve months of fees earned, money paid out to tradies, and jobs posted, for the charts.
+function chartMonths() {
+  const by = (rows) => Object.fromEntries(rows.map((r) => [r.month, r]));
+  const money = by(q.moneyByMonth.all());
+  const jobs = by(q.jobsByMonth.all());
+  const quotes = by(q.quotesByMonth.all());
+  const months = lastMonths(12);
+  return {
+    fees: months.map((m) => {
+      const r = money[m.key] || { fees: 0, jobs: 0 };
+      return { ...m, cents: r.fees, tip: `${m.long}: ${moneyFmt(r.fees)} in fees from ${plural(r.jobs, 'paid job')}` };
+    }),
+    volume: months.map((m) => {
+      const r = money[m.key] || { volume: 0, jobs: 0 };
+      return { ...m, cents: r.volume, tip: `${m.long}: ${moneyFmt(r.volume)} paid out for ${plural(r.jobs, 'job')}` };
+    }),
+    jobs: months.map((m) => {
+      const n = (jobs[m.key] || { n: 0 }).n;
+      const qn = (quotes[m.key] || { n: 0 }).n;
+      return { ...m, n, tip: `${m.long}: ${plural(n, 'job')} posted, ${plural(qn, 'quote')} sent` };
+    }),
+  };
+}
+const moneyFmt = (c) => money(c);
+
 // Search box on the jobs list: title, suburb, customer or job number.
 function searchJobs(jobs, query) {
   const words = query.toLowerCase().replace(/^#0*/, '').split(/\s+/).filter(Boolean);
@@ -159,6 +195,7 @@ router.get('/', (req, res) => {
     waitingTradies: tradies.filter((t) => t.status === 'pending'),
     jobs: q.jobs.all().slice(0, 6),
     threads: messages.inbox(req).slice(0, 5),
+    charts: chartMonths(),
     totals: q.totals.get(),
     health: q.health.get(),
   });
@@ -166,7 +203,7 @@ router.get('/', (req, res) => {
 
 router.get('/jobs', (req, res) => {
   const query = String(req.query.q || '').trim().slice(0, 80);
-  res.render('pages/admin', { title: 'Jobs', section: 'jobs', dashNav: 'jobs', query, jobs: searchJobs(q.jobs.all(), query) });
+  res.render('pages/admin', { title: 'Jobs', section: 'jobs', dashNav: 'jobs', query, jobs: searchJobs(q.jobs.all(), query), charts: query ? null : chartMonths() });
 });
 
 router.get('/tradies', (req, res) => {
@@ -181,7 +218,7 @@ router.get('/users', (req, res) => {
 });
 
 router.get('/payments', (req, res) => {
-  res.render('pages/admin', { title: 'Payments', section: 'payments', dashNav: 'payments', payments: q.payments.all(), totals: q.totals.get() });
+  res.render('pages/admin', { title: 'Payments', section: 'payments', dashNav: 'payments', payments: q.payments.all(), totals: q.totals.get(), charts: chartMonths() });
 });
 
 router.get('/emails', (req, res) => {

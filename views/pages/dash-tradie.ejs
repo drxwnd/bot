@@ -41,6 +41,17 @@
 
 <%- include('../partials/jobs-bar', { action: profile && profile.status === 'approved' ? '/dashboard/jobs' : '/jobs', placeholder: 'Search jobs, e.g. fence, Joondalup, gate', value: '' }) %>
 
+<div class="chart-row">
+  <section class="card">
+    <div class="card-head"><h2>Profile views, last 30 days</h2><% if (profile && profile.status === 'approved') { %><a href="/tradies/<%= account.ownerId %>">Your profile</a><% } %></div>
+    <%- include('../partials/bar-chart', { months: charts.views, counts: true, labelEvery: 7, width: 420, height: 190, label: 'Times customers viewed your public profile on each of the last 30 days' }) %>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Quotes sent, last 6 months</h2><a href="/dashboard/quotes">Quotes</a></div>
+    <%- include('../partials/bar-chart', { months: charts.quotes, counts: true, width: 420, height: 190, label: 'Quotes you sent in each of the last six months' }) %>
+  </section>
+</div>
+
 <div class="dash-cols">
   <div>
     <section class="card">

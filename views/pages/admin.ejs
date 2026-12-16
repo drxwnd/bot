@@ -29,6 +29,17 @@
 
   <%- include('../partials/jobs-bar', { action: '/admin/jobs', placeholder: 'Search jobs by title, suburb, customer or number', value: '' }) %>
 
+  <div class="chart-row">
+    <section class="card">
+      <div class="card-head"><h2>Fees earned, last 12 months</h2><a href="/admin/payments">Payments</a></div>
+      <%- include('../partials/bar-chart', { months: charts.fees, width: 420, height: 200, label: 'Fees Tradebench earned in each of the last twelve months' }) %>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Jobs posted, last 12 months</h2><a href="/admin/jobs">Jobs</a></div>
+      <%- include('../partials/bar-chart', { months: charts.jobs, counts: true, width: 420, height: 200, label: 'Jobs posted in each of the last twelve months' }) %>
+    </section>
+  </div>
+
   <div class="dash-cols">
     <div>
       <section class="card">
@@ -95,6 +106,12 @@
   <div class="dash-head"><h1>Jobs</h1></div>
   <%- include('../partials/jobs-bar', { action: '/admin/jobs', placeholder: 'Search jobs by title, suburb, customer or number', value: query }) %>
   <% if (query) { %><p class="small muted"><%= jobs.length %> job<%= jobs.length === 1 ? '' : 's' %> matching "<%= query %>". <a href="/admin/jobs">Show all</a></p><% } %>
+  <% if (charts) { %>
+    <section class="card">
+      <div class="card-head"><h2>Jobs posted, last 12 months</h2></div>
+      <%- include('../partials/bar-chart', { months: charts.jobs, counts: true, width: 760, height: 200, label: 'Jobs posted in each of the last twelve months' }) %>
+    </section>
+  <% } %>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Job</th><th>Customer</th><th>Suburb</th><th class="num">Quotes</th><th>Status</th><th>Posted</th></tr></thead>
@@ -207,6 +224,16 @@
     <div class="kpi"><span>Currently held</span><b><%= money(totals.held) %></b></div>
     <div class="kpi"><span>Job value paid out</span><b><%= money(totals.volume) %></b></div>
     <div class="kpi"><span>Card disputes</span><b><%= adminCounts.disputes %></b></div>
+  </div>
+  <div class="chart-row">
+    <section class="card">
+      <div class="card-head"><h2>Fees earned, last 12 months</h2></div>
+      <%- include('../partials/bar-chart', { months: charts.fees, width: 420, height: 200, label: 'Fees Tradebench earned in each of the last twelve months' }) %>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Paid out to tradies, last 12 months</h2></div>
+      <%- include('../partials/bar-chart', { months: charts.volume, width: 420, height: 200, label: 'Money released to tradies in each of the last twelve months' }) %>
+    </section>
   </div>
   <div class="table-wrap" style="margin-bottom:48px">
     <table>

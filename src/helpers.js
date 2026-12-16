@@ -86,6 +86,19 @@ function lastMonths(count = 12) {
   });
 }
 
+// The last `count` days, oldest first, as { key: '2026-12-16', label: '16 Dec', long: 'Wed 16 December' }.
+function lastDays(count = 30) {
+  const now = new Date();
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (count - 1 - i)));
+    return {
+      key: d.toISOString().slice(0, 10),
+      label: d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+      long: d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }),
+    };
+  });
+}
+
 function list(value) {
   if (Array.isArray(value)) return value;
   if (value === undefined || value === null || value === '') return [];
@@ -143,6 +156,7 @@ function tradeNames(profile) {
 }
 
 module.exports = {
+  lastDays,
   money,
   parseDollars,
   feeFor,

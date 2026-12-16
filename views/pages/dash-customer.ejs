@@ -65,6 +65,13 @@
   </div>
   </div>
 
+  <% if (spent.some(m => m.cents > 0)) { %>
+    <section class="card">
+      <div class="card-head"><h2>Paid through Tradebench, last 12 months</h2><a href="/dashboard/payments">Payments</a></div>
+      <%- include('../partials/bar-chart', { months: spent, width: 760, height: 200, label: 'What you paid for jobs in each of the last twelve months' }) %>
+    </section>
+  <% } %>
+
   <section>
     <div class="card-head"><h2>Recent jobs</h2><a href="/dashboard/jobs">All jobs</a></div>
     <div class="cj-grid">
