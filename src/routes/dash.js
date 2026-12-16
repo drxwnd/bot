@@ -275,6 +275,11 @@ router.get('/dashboard/reviews', requireLogin, (req, res, next) => {
     });
   }
   if (req.user.role !== 'tradie' || !can(req, 'quote')) return next();
+  // A brand-new tradie hasn't saved their business details yet, so there's nothing to review.
+  if (!req.user.profile) {
+    flash(req, 'info', 'Add your business details first. Your reviews and review link live here after that.');
+    return res.redirect('/dashboard/profile');
+  }
   const link = reviewRoutes.reviewUrl(req.account.ownerId);
   QRCode.toString(link, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1c1b18', light: '#0000' } }).then((qr) => {
     res.render('pages/dash-reviews', {

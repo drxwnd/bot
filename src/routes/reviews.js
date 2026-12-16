@@ -36,13 +36,18 @@ const q = {
 };
 
 // The tradie's review link, made the first time it's asked for.
+// Null until the tradie has saved their business details (there's no profile to attach it to yet).
 function reviewCode(tradieId) {
   const row = q.code.get(tradieId);
-  if (row && row.review_code) return row.review_code;
+  if (!row) return null;
+  if (row.review_code) return row.review_code;
   q.setCode.run(crypto.randomBytes(6).toString('base64url'), tradieId);
   return q.code.get(tradieId).review_code;
 }
-const reviewUrl = (tradieId) => `${config.siteUrl}/review/${reviewCode(tradieId)}`;
+const reviewUrl = (tradieId) => {
+  const code = reviewCode(tradieId);
+  return code ? `${config.siteUrl}/review/${code}` : null;
+};
 
 // Is the person looking at this one of the tradie's own team?
 const isOwnBusiness = (req, tradieId) => Boolean(req.account && req.account.ownerId === tradieId);

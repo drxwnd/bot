@@ -232,3 +232,17 @@ test('contact details and short reviews are refused', async () => {
   res = await b.post(link, form({ email: 'kim@example.com', comment: 'Good.' }));
   assert.match(res.text, /20 characters/);
 });
+
+test('a new tradie with no business details yet can open every dashboard page without an error', async () => {
+  const fresh = makeUser('tradie', 'Brand New');
+  const b = await login(fresh.email);
+  const pages = ['/dashboard', '/dashboard/account', '/dashboard/account/two-step', '/dashboard/earnings', '/dashboard/earnings.csv',
+    '/dashboard/jobs', '/dashboard/payments', '/dashboard/payouts', '/dashboard/profile', '/dashboard/profile/photos', '/dashboard/quotes',
+    '/dashboard/reviews', '/invoices', '/messages', '/team', '/work', '/work/new', '/work/schedule', '/work/settings'];
+  for (const page of pages) {
+    const res = await b.get(page);
+    assert.ok(res.status < 500, `${page} gave ${res.status}`);
+  }
+  const reviews = await b.get('/dashboard/reviews');
+  assert.strictEqual(reviews.location, '/dashboard/profile');
+});
