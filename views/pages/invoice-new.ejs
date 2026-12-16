@@ -1,4 +1,4 @@
-<%- include('../partials/head') %>
+<%- include('../partials/dash-start', { dashNav: 'invoices' }) %>
 <div class="wrap narrow page">
   <a href="/work/<%= work.id %>" class="small">Back to job</a>
   <h1 style="margin-top:10px">New invoice</h1>
@@ -36,4 +36,4 @@
     <button class="btn accent big">Create invoice</button>
   </form>
 </div>
-<%- include('../partials/foot') %>
+<%- include('../partials/dash-end') %>

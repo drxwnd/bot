@@ -8,6 +8,10 @@
 
   <form class="filters" method="get" action="/jobs">
     <div class="field">
+      <label for="q">Search</label>
+      <input id="q" type="search" name="q" value="<%= query %>" placeholder="e.g. fence, Joondalup" maxlength="80">
+    </div>
+    <div class="field">
       <label for="sector">Type</label>
       <select id="sector" name="sector">
         <option value="">All work</option>
@@ -33,7 +37,7 @@
     </div>
     <label class="check-row quick-filter"><input type="checkbox" name="size" value="quick" <%= quickOnly ? 'checked' : '' %>> <span>Quick jobs only</span></label>
     <button class="btn ghost">Filter</button>
-    <% if (trade || region || sector || quickOnly) { %><a href="/jobs" class="small" style="padding-bottom:12px">Clear</a><% } %>
+    <% if (trade || region || sector || quickOnly || query) { %><a href="/jobs" class="small" style="padding-bottom:12px">Clear</a><% } %>
   </form>
 
   <div class="page" style="padding-top:0">

@@ -4,7 +4,6 @@
     <p class="eyebrow">Hi <%= user.name.split(' ')[0] %></p>
     <h1>Overview</h1>
   </div>
-  <% if (can('post')) { %><a class="btn accent" href="/jobs/new">Post a job</a><% } %>
 </div>
 
 <% if (!jobs.length) { %>
@@ -25,6 +24,10 @@
     <div class="kpi"><span>Jobs done through us</span><b><%= jobs.filter(j => j.status === 'completed').length %></b><small><%= money(stats.spent) %> in total</small></div>
   </div>
 
+  <% if (can('post')) { %><%- include('../partials/jobs-bar', { action: '/jobs/new', name: 'title', button: 'Post a job', label: 'What needs doing?', placeholder: 'What needs doing? e.g. Replace a leaking kitchen tap', value: '' }) %><% } %>
+
+  <div class="dash-cols">
+  <div>
   <section class="card">
     <div class="card-head"><h2>Needs you</h2></div>
     <% if (!actions.length) { %>
@@ -41,6 +44,26 @@
       </ul>
     <% } %>
   </section>
+
+  </div>
+  <div>
+    <section class="card">
+      <div class="card-head"><h2>Messages<% if (unreadMessages) { %> <span class="count-badge"><%= unreadMessages %> new</span><% } %></h2><a href="/messages">All messages</a></div>
+      <% if (!threads.length) { %>
+        <p class="muted small" style="margin:0">No messages yet. When a tradie asks about your job, or you message one who's quoted, it shows here.</p>
+      <% } else { %>
+        <ul class="mini-list">
+          <% threads.forEach(t => { %>
+            <li class="<%= t.unread ? 'unread' : '' %>">
+              <a href="/messages/<%= t.job_id %>/<%= t.tradie_id %>"><strong><%= t.other_name %></strong></a>
+              <small><%= t.title %> &middot; <%= t.last.body.length > 60 ? t.last.body.slice(0, 60) + '…' : t.last.body %> &middot; <%= ago(t.last.created_at) %></small>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+  </div>
 
   <section>
     <div class="card-head"><h2>Recent jobs</h2><a href="/dashboard/jobs">All jobs</a></div>

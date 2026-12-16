@@ -174,10 +174,15 @@ test('tradie business: owner, worker and job management', async () => {
   assert.strictEqual(id('SELECT SUM(minutes) AS m FROM time_entries WHERE work_id = ?', work.id).m, 210);
   assert.strictEqual(id('SELECT status FROM work_orders WHERE id = ?', work.id).status, 'done');
 
-  // Worker can't reach quoting, money or team pages.
-  assert.strictEqual((await worker.get('/invoices')).status, 403);
-  assert.strictEqual((await worker.get('/team')).status, 403);
-  assert.strictEqual((await worker.get('/dashboard/payouts')).status, 403);
+  // Worker can't reach quoting, money or team pages: opening one takes them back to their dashboard,
+  // and a form sent to one is refused.
+  for (const page of ['/invoices', '/team', '/dashboard/payouts', '/dashboard/quotes']) {
+    const r = await worker.get(page);
+    assert.strictEqual(r.status, 302, page);
+    assert.strictEqual(r.location, '/dashboard', page);
+    assert.doesNotMatch(r.text || '', /Invoices|Payouts/);
+  }
+  assert.strictEqual((await worker.post('/team/invite', { name: 'X', email: 'x@test.local', role: 'manager' })).status, 403);
   res = await worker.get(`/jobs/${jobId}`);
   assert.strictEqual(res.location, `/work/${work.id}`);
   await worker.post(`/jobs/${jobId}/quotes`, { amount: '1', message: 'should not be allowed to quote' });
@@ -270,7 +275,7 @@ test('Tradebench support staff cannot move money', async () => {
   let res = await support.get('/admin');
   assert.strictEqual(res.status, 200);
   assert.match(res.text, /Support access/);
-  assert.strictEqual((await support.get('/team')).status, 403);
+  assert.strictEqual((await support.get('/team')).location, '/admin');
 
   // Make a held payment and try to refund it as support.
   const job = id("SELECT id, accepted_quote_id FROM jobs WHERE status = 'awarded'");

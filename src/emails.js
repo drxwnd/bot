@@ -276,7 +276,7 @@ const T = {
         { rows: [['Name', tradie.name], ['Email', tradie.email], ['ABN', formatAbn(profile.abn)], ['Trades', profile.trades.split(',').map((t) => C.tradeName[t]).join(', ')], ['Licence', profile.licence_no || 'None given'], ['Insurer', `${profile.insurer || '?'} (expires ${profile.insurance_expiry || '?'})`]] },
         'Check the ABN on abr.business.gov.au and the licence with Building and Energy WA before approving.',
       ],
-      button: { label: 'Review in admin', href: url('/admin#tradies') },
+      button: { label: 'Review in admin', href: url('/admin/tradies') },
     }),
 
   disputeOpened: (admin, job, payment) =>
@@ -433,7 +433,7 @@ const T = {
           ? "They still need to confirm their email and add their business details. Early on, a quick call to help them finish makes a big difference."
           : "A quick hello goes a long way early on. Ask what they need done.",
       ],
-      button: { label: 'Open admin', href: url('/admin#users') },
+      button: { label: 'Open admin', href: url('/admin/users') },
     }),
 
   reviewConfirm: (name, business, link) =>
@@ -475,7 +475,7 @@ const T = {
       subject: `Needs a look: ${text.slice(0, 70)}`,
       heading: 'Something needs a look',
       lines: [text],
-      button: { label: 'Open admin', href: url('/admin#payments') },
+      button: { label: 'Open admin', href: url('/admin/payments') },
     }),
 
   heldTooLong: (admin, job, payment, days) =>
@@ -485,7 +485,7 @@ const T = {
       lines: [
         `${money(payment.amount_cents)} for "${job.title}" hasn't been released. Check in with the customer and the tradie and sort it out from the admin page.`,
       ],
-      button: { label: 'Open admin', href: url('/admin#payments') },
+      button: { label: 'Open admin', href: url('/admin/payments') },
     }),
 };
 

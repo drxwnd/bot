@@ -7,11 +7,15 @@
   <a class="btn ghost" href="/jobs">Browse every job</a>
 </div>
 
+<% if (profile && profile.status === 'approved') { %>
+  <%- include('../partials/jobs-bar', { action: '/dashboard/jobs', placeholder: 'Search your jobs, e.g. fence, Joondalup, gate', value: query }) %>
+  <% if (query) { %><p class="small muted"><%= jobs.length %> matching "<%= query %>". <a href="/dashboard/jobs">Show all your jobs</a> or <a href="/jobs">search every open job</a>.</p><% } %>
+<% } %>
 <% if (!profile || profile.status !== 'approved') { %>
   <div class="card"><p style="margin:0"><%= profile ? "Jobs that match you appear here once we've checked your details." : 'Add your business details first, then the jobs that match your trades and areas show up here.' %> <% if (!profile) { %><a href="/dashboard/profile">Add details</a><% } %></p></div>
 <% } else if (!jobs.length) { %>
   <div class="card empty-card">
-    <strong>No open jobs match you right now</strong>
+    <strong><%= query ? 'No jobs match that search' : 'No open jobs match you right now' %></strong>
     <p class="muted">We email you the moment one comes in. To see more jobs, add areas you'd travel to on your business profile.</p>
   </div>
 <% } else { %>

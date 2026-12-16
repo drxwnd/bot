@@ -7,9 +7,11 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
-const { flash, requireLogin, requireRole, requireCan, logIn, logOutEverywhere } = require('../middleware');
+const { flash, notForYou, requireLogin, requireRole, requireCan, logIn, logOutEverywhere } = require('../middleware');
 const { can } = require('../permissions');
-const { oneOf } = require('../constants');
+const C = require('../constants');
+const { oneOf } = C;
+const messages = require('../messages');
 const { hasContactDetails, oneLine, lastMonths } = require('../helpers');
 const { limit } = require('../ratelimit');
 const config = require('../config');
@@ -30,7 +32,7 @@ const q = {
     FROM quotes q JOIN jobs j ON j.id = q.job_id LEFT JOIN payments p ON p.job_id = j.id
     WHERE q.tradie_id = ? AND q.status != 'withdrawn' ORDER BY q.created_at DESC`),
   matchingJobs: db.prepare(`
-    SELECT j.id, j.sector, j.title, j.trade, j.suburb, j.region, j.budget, j.timing, j.created_at,
+    SELECT j.id, j.sector, j.title, j.description, j.trade, j.suburb, j.region, j.budget, j.timing, j.created_at,
       (SELECT COUNT(*) FROM quotes WHERE job_id = j.id AND status != 'withdrawn') AS quote_count,
       (SELECT COUNT(*) FROM job_photos WHERE job_id = j.id) AS photo_count
     FROM jobs j
@@ -130,6 +132,17 @@ function quoteState(qt) {
   return { key: 'open', label: 'Waiting on customer', cls: 'open' };
 }
 
+const views = db.prepare(`
+  SELECT COALESCE(SUM(n), 0) AS d30, COALESCE(SUM(CASE WHEN day > date('now', '-7 days') THEN n END), 0) AS d7
+  FROM profile_views WHERE tradie_id = ? AND day > date('now', '-30 days')`);
+
+// Search box on the jobs pages: every word has to be in the title, description, suburb or trade.
+function matchesSearch(job, query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const text = `${job.title} ${job.description || ''} ${job.suburb} ${C.tradeName[job.trade] || ''}`.toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
 function tradieContext(req) {
   const id = req.account.ownerId;
   const profile = req.user.profile;
@@ -176,7 +189,7 @@ router.get('/dashboard', requireLogin, (req, res) => {
   if (user.role === 'admin') return res.redirect('/admin');
 
   if (user.role === 'customer') {
-    return res.render('pages/dash-customer', { title: 'Dashboard', dashNav: 'overview', ...customerContext(req) });
+    return res.render('pages/dash-customer', { title: 'Dashboard', dashNav: 'overview', ...customerContext(req), threads: messages.inbox(req).slice(0, 4) });
   }
 
   // Workers only see the jobs assigned to them.
@@ -198,6 +211,8 @@ router.get('/dashboard', requireLogin, (req, res) => {
     // Finished jobs where the tradie hasn't rated the customer yet.
     toRate: q.toRate.all(req.account.ownerId),
     steps,
+    views: views.get(req.account.ownerId),
+    threads: messages.inbox(req).slice(0, 4),
     matches: approved
       ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 5 })
       : [],
@@ -211,16 +226,19 @@ const tradieOnly = [requireRole('tradie'), requireCan('quote')];
 
 router.get('/dashboard/jobs', requireLogin, (req, res, next) => {
   if (req.user.role === 'customer') return customerJobs(req, res);
-  if (req.user.role !== 'tradie' || !can(req, 'quote')) return next();
+  if (req.user.role !== 'tradie' || !can(req, 'quote')) return notForYou(req, res, "Your account doesn't have access to that page.");
   const profile = req.user.profile;
   const approved = profile && profile.status === 'approved';
+  const query = String(req.query.q || '').trim().slice(0, 80);
+  const jobs = approved
+    ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 100 })
+    : [];
   res.render('pages/dash-find', {
     title: 'Jobs for you',
     dashNav: 'jobs',
     profile,
-    jobs: approved
-      ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 100 })
-      : [],
+    query,
+    jobs: query ? jobs.filter((j) => matchesSearch(j, query)) : jobs,
   });
 });
 
@@ -275,7 +293,7 @@ router.get('/dashboard/reviews', requireLogin, (req, res, next) => {
       toReview: jobs.filter((j) => j.status === 'completed' && !j.reviewed),
     });
   }
-  if (req.user.role !== 'tradie' || !can(req, 'quote')) return next();
+  if (req.user.role !== 'tradie' || !can(req, 'quote')) return notForYou(req, res, "Your account doesn't have access to that page.");
   // A brand-new tradie hasn't saved their business details yet, so there's nothing to review.
   if (!req.user.profile) {
     flash(req, 'info', 'Add your business details first. Your reviews and review link live here after that.');

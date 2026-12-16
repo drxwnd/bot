@@ -1,0 +1,18 @@
+{
+  "prefetch": [
+    {
+      "where": {
+        "and": [
+          { "href_matches": "/*" },
+          { "not": { "href_matches": [
+            "/logout", "/tour/*", "/start/verify/skip", "/start/later", "/verify-email/*", "/unsubscribe*",
+            "/review/*", "/messages/*/*", "/stripe/*", "/uploads/*", "/*.csv", "/*.xml", "/admin/flyer/*",
+            "/dashboard/payouts*", "/work/*/invoice*", "/work/*/photos/*", "/reset/*"
+          ] } },
+          { "not": { "selector_matches": "[data-no-prefetch], [rel~=nofollow], [download], [target=_blank]" } }
+        ]
+      },
+      "eagerness": "moderate"
+    }
+  ]
+}

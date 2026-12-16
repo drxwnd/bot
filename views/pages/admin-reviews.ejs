@@ -1,10 +1,7 @@
-<%- include('../partials/head') %>
-<div class="wrap page">
-  <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap">
-    <div>
-      <a class="small" href="/admin">&larr; Admin</a>
-      <h1 style="margin:4px 0 0">Check reviews</h1>
-    </div>
+<%- include('../partials/dash-start') %>
+<div>
+  <div class="dash-head">
+    <h1>Check reviews</h1>
     <span class="muted"><%= waiting.length %> waiting</span>
   </div>
   <p class="muted" style="max-width:720px">Nothing goes on a profile until you approve it. Red flags mean it's very likely not genuine (the tradie's own device or connection, bot software, the same device reviewing twice). Amber flags are worth a second look. Approve only what you're happy to stand behind.</p>
@@ -78,4 +75,4 @@
     </table>
   </div>
 </div>
-<%- include('../partials/foot') %>
+<%- include('../partials/dash-end') %>

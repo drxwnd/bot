@@ -33,11 +33,13 @@
 <% } %>
 
 <div class="kpis">
-  <div class="kpi"><span>Paid to you this month</span><b><%= money(earned.this_month) %></b></div>
-  <div class="kpi"><span>Coming to you</span><b><%= money(earned.held) %></b><small>Held until customers sign off</small></div>
-  <div class="kpi"><span>Win rate</span><b><%= winRate === null ? '–' : winRate + '%' %></b><small><%= won.length %> won of <%= quotes.length %> quoted</small></div>
+  <div class="kpi"><span>Paid to you this month</span><b><%= money(earned.this_month) %></b><small><%= money(earned.held) %> on its way once signed off</small></div>
+  <div class="kpi"><span>Profile views</span><b><%= views.d30 %></b><small><%= views.d7 %> this week, <%= views.d30 %> in 30 days</small></div>
   <div class="kpi"><span>Rating</span><b><%= rating ? rating.toFixed(1) : '–' %><% if (rating) { %> <span class="star">★</span><% } %></b><small><%= reviews.length %> review<%= reviews.length === 1 ? '' : 's' %></small></div>
+  <div class="kpi"><span>Win rate</span><b><%= winRate === null ? '–' : winRate + '%' %></b><small><%= won.length %> won of <%= quotes.length %> quoted</small></div>
 </div>
+
+<%- include('../partials/jobs-bar', { action: profile && profile.status === 'approved' ? '/dashboard/jobs' : '/jobs', placeholder: 'Search jobs, e.g. fence, Joondalup, gate', value: '' }) %>
 
 <div class="dash-cols">
   <div>
@@ -66,7 +68,7 @@
     </section>
 
     <section class="card">
-      <div class="card-head"><h2>New jobs for you</h2><a href="/dashboard/jobs">See all</a></div>
+      <div class="card-head"><h2>Jobs suggested for you</h2><a href="/dashboard/jobs">See all</a></div>
       <% if (!profile || profile.status !== 'approved') { %>
         <p class="muted small" style="margin:0">Jobs that match your trades and areas show here once you're approved. You can <a href="/jobs">browse every open job</a> in the meantime.</p>
       <% } else if (!matches.length) { %>
@@ -80,6 +82,21 @@
   </div>
 
   <div>
+    <section class="card">
+      <div class="card-head"><h2>Messages<% if (unreadMessages) { %> <span class="count-badge"><%= unreadMessages %> new</span><% } %></h2><a href="/messages">All messages</a></div>
+      <% if (!threads.length) { %>
+        <p class="muted small" style="margin:0">No messages yet. Got a question before you quote? Open the job and ask the customer.</p>
+      <% } else { %>
+        <ul class="mini-list">
+          <% threads.forEach(t => { %>
+            <li class="<%= t.unread ? 'unread' : '' %>">
+              <a href="/messages/<%= t.job_id %>/<%= t.tradie_id %>"><strong><%= t.other_name %></strong></a>
+              <small><%= t.title %> &middot; <%= t.last.body.length > 60 ? t.last.body.slice(0, 60) + '…' : t.last.body %> &middot; <%= ago(t.last.created_at) %></small>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
     <% if (can('money')) { %>
       <section class="card">
         <div class="card-head"><h2>Paid to you, last 6 months</h2><a href="/dashboard/earnings">Earnings</a></div>

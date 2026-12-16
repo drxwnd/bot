@@ -4,6 +4,7 @@ const payments = require('../payments');
 const notify = require('../notify');
 const indexnow = require('../indexnow');
 const { flash, requireRole } = require('../middleware');
+const messages = require('../messages');
 const { can } = require('../permissions');
 const config = require('../config');
 const QRCode = require('qrcode');
@@ -124,31 +125,73 @@ function signupMonths() {
   });
 }
 
+const setupList = () => [
+  ['Card payments', config.stripeSecretKey ? (config.stripeSecretKey.startsWith('sk_live_') ? 'Live' : `Test mode, no real money. Checkout is hidden from customers${config.testPayers.length ? ` except ${config.testPayers.join(', ')}` : ''}`) : 'Not set up (simulated)', config.stripeSecretKey.startsWith('sk_live_')],
+  ['Payout hold', `${config.releaseHoldDays} days after payment, ${Math.max(config.releaseHoldDays, config.newTradieHoldDays)} for a tradie's first ${config.newTradieJobs} jobs`, true],
+  ['Quotes', `From ${config.minQuoteCents / 100}. Jobs at a home up to ${config.maxQuoteFor('housing') / 100 || 'any'}, other work up to ${config.maxQuoteFor('hotels') / 100 || 'any'}`, true],
+  ['Stripe webhook', config.stripeWebhookSecret ? 'Set' : 'Not set', Boolean(config.stripeWebhookSecret)],
+  ['Email', config.resendApiKey ? 'Resend' : config.postmarkToken ? 'Postmark' : 'Not set up, emails are only logged below', config.emailEnabled],
+  ['Tradie fee', `${config.feePercent}%${config.minFeeCents ? `, minimum ${config.minFeeCents / 100}` : ', no minimum'}`, true],
+  ['Customer payment fee', config.customerFeePercent ? `${config.customerFeePercent}%` : 'Off', true],
+  ['Visitor stats', config.plausibleDomain ? `Plausible (${config.plausibleDomain})` : 'Off', Boolean(config.plausibleDomain)],
+];
+
+// Search box on the jobs list: title, suburb, customer or job number.
+function searchJobs(jobs, query) {
+  const words = query.toLowerCase().replace(/^#0*/, '').split(/\s+/).filter(Boolean);
+  if (!words.length) return jobs;
+  return jobs.filter((j) => {
+    const text = `${j.id} ${j.title} ${j.suburb} ${j.customer_name}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
+// The admin dashboard: an overview, then one page per area, all with the same side menu.
 router.get('/', (req, res) => {
+  const tradies = q.tradies.all();
   res.render('pages/admin', {
     title: 'Admin',
-    reviewsWaiting: rq.counts.get().waiting,
+    section: 'overview',
+    dashNav: 'overview',
     users: q.users.get(),
     signups: signupMonths(),
-    newestUsers: q.newestUsers.all(),
-    tradies: q.tradies.all(),
-    jobs: q.jobs.all(),
-    payments: q.payments.all(),
+    newestUsers: q.newestUsers.all().slice(0, 5),
+    waitingTradies: tradies.filter((t) => t.status === 'pending'),
+    jobs: q.jobs.all().slice(0, 6),
+    threads: messages.inbox(req).slice(0, 5),
     totals: q.totals.get(),
     health: q.health.get(),
-    emails: q.emails.all(),
-    sources: q.sources.all(),
-    heard: q.heard.all(),
-    setup: [
-      ['Card payments', config.stripeSecretKey ? (config.stripeSecretKey.startsWith('sk_live_') ? 'Live' : `Test mode, no real money. Checkout is hidden from customers${config.testPayers.length ? ` except ${config.testPayers.join(', ')}` : ''}`) : 'Not set up (simulated)', config.stripeSecretKey.startsWith('sk_live_')],
-      ['Payout hold', `${config.releaseHoldDays} days after payment, ${Math.max(config.releaseHoldDays, config.newTradieHoldDays)} for a tradie's first ${config.newTradieJobs} jobs`, true],
-      ['Quotes', `From ${config.minQuoteCents / 100}. Jobs at a home up to ${config.maxQuoteFor('housing') / 100 || 'any'}, other work up to ${config.maxQuoteFor('hotels') / 100 || 'any'}`, true],
-      ['Stripe webhook', config.stripeWebhookSecret ? 'Set' : 'Not set', Boolean(config.stripeWebhookSecret)],
-      ['Email', config.resendApiKey ? 'Resend' : config.postmarkToken ? 'Postmark' : 'Not set up, emails are only logged below', config.emailEnabled],
-      ['Tradie fee', `${config.feePercent}%${config.minFeeCents ? `, minimum $${config.minFeeCents / 100}` : ', no minimum'}`, true],
-      ['Customer payment fee', config.customerFeePercent ? `${config.customerFeePercent}%` : 'Off', true],
-      ['Visitor stats', config.plausibleDomain ? `Plausible (${config.plausibleDomain})` : 'Off', Boolean(config.plausibleDomain)],
-    ],
+  });
+});
+
+router.get('/jobs', (req, res) => {
+  const query = String(req.query.q || '').trim().slice(0, 80);
+  res.render('pages/admin', { title: 'Jobs', section: 'jobs', dashNav: 'jobs', query, jobs: searchJobs(q.jobs.all(), query) });
+});
+
+router.get('/tradies', (req, res) => {
+  res.render('pages/admin', { title: 'Tradies', section: 'tradies', dashNav: 'tradies', tradies: q.tradies.all() });
+});
+
+router.get('/users', (req, res) => {
+  res.render('pages/admin', {
+    title: 'People', section: 'users', dashNav: 'users',
+    users: q.users.get(), signups: signupMonths(), newestUsers: q.newestUsers.all(),
+  });
+});
+
+router.get('/payments', (req, res) => {
+  res.render('pages/admin', { title: 'Payments', section: 'payments', dashNav: 'payments', payments: q.payments.all(), totals: q.totals.get() });
+});
+
+router.get('/emails', (req, res) => {
+  res.render('pages/admin', { title: 'Emails', section: 'emails', dashNav: 'emails', emails: q.emails.all() });
+});
+
+router.get('/setup', (req, res) => {
+  res.render('pages/admin', {
+    title: 'Set-up and growth', section: 'setup', dashNav: 'setup',
+    setup: setupList(), health: q.health.get(), sources: q.sources.all(), heard: q.heard.all(),
   });
 });
 
@@ -217,6 +260,7 @@ router.get('/reviews', (req, res) => {
   };
   res.render('pages/admin-reviews', {
     title: 'Check reviews',
+    dashNav: 'reviews',
     waiting: [...rq.jobPending.all(), ...rq.outsidePending.all()].map(withSignals).sort((a, b) => a.created_at.localeCompare(b.created_at)),
     decided: rq.decided.all(),
     FLAGS: { ...guard.FLAGS, unconfirmed: "The reviewer hasn't clicked the link in their confirm email yet" },
@@ -253,7 +297,7 @@ router.post('/tradies/:id/:action', (req, res, next) => {
   // Approval is what makes a tradie Verified, and that needs an email they've proved is theirs.
   if (status === 'approved' && !q.emailVerified.get(id)) {
     flash(req, 'error', "This tradie hasn't confirmed their email yet, so they can't be approved. They can send a new link from their Account page.");
-    return res.redirect('/admin#tradies');
+    return res.redirect('/admin/tradies');
   }
   if (q.setStatus.run(status, status, id).changes) {
     notify.tradieReviewed(id, status);
@@ -261,20 +305,20 @@ router.post('/tradies/:id/:action', (req, res, next) => {
     indexnow.submit(`/tradies/${id}`);
   }
   flash(req, 'success', `Tradie ${status}. We've emailed them.`);
-  res.redirect('/admin#tradies');
+  res.redirect('/admin/tradies');
 });
 
 router.post('/payments/:id/:action', async (req, res, next) => {
   if (!['release', 'refund'].includes(req.params.action)) return next();
   if (!can(req, 'money')) {
     flash(req, 'error', "Support accounts can't release or refund payments. Ask the account owner.");
-    return res.redirect('/admin#payments');
+    return res.redirect('/admin/payments');
   }
   const payment = q.payment.get(Number(req.params.id));
-  if (!payment) return res.redirect('/admin');
+  if (!payment) return res.redirect('/admin/payments');
   if (req.params.action === 'release' && payment.disputed) {
     flash(req, 'error', 'This payment is under a card dispute. Sort it out in Stripe before releasing.');
-    return res.redirect('/admin#payments');
+    return res.redirect('/admin/payments');
   }
   try {
     if (req.params.action === 'release') await payments.release(payment, q.tradieForPayment.get(payment.id));
@@ -285,7 +329,7 @@ router.post('/payments/:id/:action', async (req, res, next) => {
   } catch (err) {
     flash(req, 'error', err.message);
   }
-  res.redirect('/admin#payments');
+  res.redirect('/admin/payments');
 });
 
 module.exports = router;

@@ -1,4 +1,4 @@
-// Sets the slide direction for quiz page transitions: forward when moving to a later step,
+// Page transitions on every page (the fade, style.css), and for the get-started quiz the slide direction: forward when moving to a later step,
 // back when going to an earlier one (Back link or the browser's back button).
 // Loaded in <head> so the listeners are ready before the new page is first shown.
 (function () {

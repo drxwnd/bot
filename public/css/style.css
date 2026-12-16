@@ -4511,3 +4511,110 @@ aside .row {
     animation: none;
   }
 }
+
+/* ---------- Search bar for jobs on the dashboards ---------- */
+.jobs-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 6px 6px 6px 16px;
+  margin: 0 0 22px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.jobs-bar:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(28, 27, 24, 0.08);
+}
+.jobs-bar svg {
+  flex: none;
+  color: var(--muted);
+}
+.jobs-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 10px 0;
+  font: inherit;
+  outline: none;
+  box-shadow: none;
+}
+.jobs-bar .btn {
+  flex: none;
+}
+
+/* Short lists inside dashboard cards (jobs, messages). */
+.mini-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mini-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+.mini-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.mini-list a {
+  text-decoration: none;
+  color: var(--ink);
+}
+.mini-list a:hover strong {
+  text-decoration: underline;
+}
+.mini-list small {
+  grid-column: 1;
+  color: var(--muted);
+}
+.mini-list .tag {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.mini-list .unread strong::after {
+  content: " •";
+  color: var(--accent);
+}
+
+/* ---------- Smooth page changes ----------
+   Browsers that support cross-document view transitions (Chrome, Edge, Safari) fade the page body
+   between pages while the header and dashboard menu stay still. Others just load the page as usual.
+   The get-started quiz has its own slide (quiz.css). */
+@view-transition {
+  navigation: auto;
+}
+.site-header {
+  view-transition-name: site-header;
+}
+.dash-side {
+  view-transition-name: dash-side;
+}
+::view-transition-group(site-header),
+::view-transition-group(dash-side) {
+  animation: none;
+}
+::view-transition-old(root) {
+  animation: page-out 0.12s ease-in both;
+}
+::view-transition-new(root) {
+  animation: page-in 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes page-out {
+  to { opacity: 0; }
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}

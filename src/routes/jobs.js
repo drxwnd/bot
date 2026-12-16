@@ -141,6 +141,12 @@ router.get('/jobs', (req, res) => {
   if (quickOnly) where.push('j.quick IS NOT NULL');
   if (trade) { where.push('j.trade = @trade'); params.trade = trade; }
   if (region) { where.push('j.region = @region'); params.region = region; }
+  // ?q= search: every word must be in the title, description or suburb.
+  const query = String(req.query.q || '').trim().slice(0, 80);
+  query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6).forEach((w, i) => {
+    where.push(`(j.title LIKE @w${i} ESCAPE '\\' OR j.description LIKE @w${i} ESCAPE '\\' OR j.suburb LIKE @w${i} ESCAPE '\\')`);
+    params[`w${i}`] = `%${w.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
+  });
 
   const jobs = db
     .prepare(`
@@ -151,7 +157,7 @@ router.get('/jobs', (req, res) => {
     .all(params);
 
   // Filtered views are near-duplicates of the main board, so keep them out of the index.
-  if (trade || region || sector || quickOnly) res.locals.robots = 'noindex, follow';
+  if (trade || region || sector || quickOnly || query) res.locals.robots = 'noindex, follow';
   res.render('pages/jobs', {
     title: quickOnly ? 'Quick jobs in Perth and WA' : sector ? `${C.sectorName[sector]} jobs in WA` : 'Open trade jobs in Perth and WA',
     description: 'Repair, maintenance and building jobs posted by homeowners, hotels and mining companies across WA. Free for tradies to quote, no lead fees.',
@@ -160,6 +166,7 @@ router.get('/jobs', (req, res) => {
     region,
     sector,
     quickOnly,
+    query,
   });
 });
 

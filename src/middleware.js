@@ -39,6 +39,8 @@ function loadSession(req, res, next) {
   }
 
   res.locals.user = req.user;
+  res.locals.homeFor = homeFor;
+  res.locals.adminCounts = req.user && req.user.role === 'admin' ? adminCountsQ.get() : null;
   res.locals.account = req.account;
   res.locals.can = (action) => can(req, action);
   res.locals.csrf = req.session.csrf;
@@ -50,6 +52,14 @@ function loadSession(req, res, next) {
   req.session.welcome = null;
   next();
 }
+
+// For the admin side menu: tradies and reviews to check, card disputes, failed emails this week.
+const adminCountsQ = db.prepare(`
+  SELECT
+    (SELECT COUNT(*) FROM tradie_profiles WHERE status = 'pending') AS tradies,
+    (SELECT COUNT(*) FROM reviews WHERE status = 'pending') + (SELECT COUNT(*) FROM outside_reviews WHERE status = 'pending') AS reviews,
+    (SELECT COUNT(*) FROM payments WHERE disputed = 1) AS disputes,
+    (SELECT COUNT(*) FROM emails WHERE status = 'failed' AND created_at > datetime('now', '-7 days')) AS failedEmails`);
 
 // Log a user in: a fresh CSRF token and the user's current session key.
 const keyFor = db.prepare('SELECT session_key FROM users WHERE id = ?');
@@ -108,6 +118,21 @@ function verifyCsrf(req, res, next) {
   });
 }
 
+// Where a logged-in person's home is: their dashboard.
+function homeFor(user) {
+  return user && user.role === 'admin' ? '/admin' : '/dashboard';
+}
+
+// A page that isn't for this kind of account: on a normal page visit, take them to their own dashboard
+// with a note instead of showing an error. (Forms and other requests still get the error.)
+function notForYou(req, res, message) {
+  if (req.method === 'GET' && req.accepts('html')) {
+    flash(req, 'info', "That page isn't part of your account, so here's your dashboard.");
+    return res.redirect(homeFor(req.user));
+  }
+  res.status(403).render('pages/error', { title: 'Not available', message });
+}
+
 function requireLogin(req, res, next) {
   if (req.user) return next();
   flash(req, 'info', 'Log in to keep going.');
@@ -118,10 +143,7 @@ function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) return requireLogin(req, res, next);
     if (roles.includes(req.user.role)) return next();
-    res.status(403).render('pages/error', {
-      title: 'Not available',
-      message: "Your account doesn't have access to that page.",
-    });
+    notForYou(req, res, "Your account doesn't have access to that page.");
   };
 }
 
@@ -129,10 +151,7 @@ function requireCan(action) {
   return (req, res, next) => {
     if (!req.user) return requireLogin(req, res, next);
     if (can(req, action)) return next();
-    res.status(403).render('pages/error', {
-      title: 'Not available',
-      message: "Your role on this account doesn't allow that. Ask the account owner if you need access.",
-    });
+    notForYou(req, res, "Your role on this account doesn't allow that. Ask the account owner if you need access.");
   };
 }
 
@@ -143,4 +162,4 @@ function requireApprovedTradie(req, res, next) {
   res.redirect('/dashboard');
 }
 
-module.exports = { loadSession, flash, welcome, verifyCsrf, safeEqual, logIn, logOut, logOutEverywhere, requireLogin, requireRole, requireCan, requireApprovedTradie };
+module.exports = { homeFor, notForYou, loadSession, flash, welcome, verifyCsrf, safeEqual, logIn, logOut, logOutEverywhere, requireLogin, requireRole, requireCan, requireApprovedTradie };

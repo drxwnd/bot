@@ -7,6 +7,20 @@ const { feeLabel } = require('../helpers');
 const QRCode = require('qrcode');
 const { can } = require('../permissions');
 const reviewRoutes = require('./reviews');
+const { homeFor } = require('../middleware');
+
+// Profile views, counted per tradie per day. Not counted: the tradie and their team, our staff,
+// search engines and other bots, and the browser fetching a page ahead in case it's clicked.
+const countView = db.prepare(`
+  INSERT INTO profile_views (tradie_id, day, n) VALUES (?, date('now'), 1)
+  ON CONFLICT (tradie_id, day) DO UPDATE SET n = n + 1`);
+const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|monitor|curl|wget|python|node-fetch|headless/i;
+function recordView(req, tradieId) {
+  if (req.get('sec-purpose') || req.get('purpose') === 'prefetch') return;
+  if (BOT.test(req.get('user-agent') || '')) return;
+  if (req.user && (req.user.role === 'admin' || (req.account && req.account.ownerId === tradieId))) return;
+  countView.run(tradieId);
+}
 
 const router = express.Router();
 
@@ -21,6 +35,8 @@ const counts = db.prepare(`
     (SELECT COUNT(*) FROM jobs WHERE status = 'open') AS open_jobs`);
 
 router.get('/', (req, res) => {
+  // Logged in: the home page is your dashboard (stats, jobs, messages).
+  if (req.user) return res.redirect(homeFor(req.user));
   res.render('pages/home', {
     title: null,
     jobs: recentJobs.all(),
@@ -131,6 +147,7 @@ router.get('/tradies/:id', async (req, res, next) => {
   const tradie = tradieById.get(Number(req.params.id));
   if (!tradie) return next();
   const reviews = reviewsFor.all({ id: tradie.id });
+  recordView(req, tradie.id);
   // The tradie (or their team) looking at their own profile gets their review link to send out.
   let reviewLink = null;
   if (req.account && req.account.ownerId === tradie.id && can(req, 'profile')) {

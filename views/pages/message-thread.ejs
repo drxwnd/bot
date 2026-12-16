@@ -1,4 +1,4 @@
-<% const dash = side !== 'admin'; const otherName = side === 'tradie' ? customerName : business; %>
+<% const dash = true; const otherName = side === 'tradie' ? customerName : business; %>
 <% if (dash) { %><%- include('../partials/dash-start') %><% } else { %><%- include('../partials/head') %><div class="wrap page"><% } %>
 <div class="dash-head">
   <div>

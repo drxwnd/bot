@@ -12,7 +12,10 @@
       <% if (TRADE_INFO[relatedTrade]) { %> &middot; <a href="/trades/<%= relatedTrade %>/<%= relatedRegion %>"><%= TRADE_INFO[relatedTrade].plural %> in <%= REGION_INFO[relatedRegion].name %></a><% } %>
     </p>
   <% } else { %>
-    <p style="margin-top:28px"><a class="btn ghost" href="/">Back to the home page</a></p>
+    <p style="margin-top:28px" class="actions">
+      <% if (user) { %><a class="btn" href="<%= homeFor(user) %>">Go to your dashboard</a> <a class="btn ghost" href="/jobs">Browse jobs</a>
+      <% } else { %><a class="btn ghost" href="/">Back to the home page</a><% } %>
+    </p>
   <% } %>
 </div>
 <%- include('../partials/foot') %>

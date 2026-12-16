@@ -1,23 +1,154 @@
-<%- include('../partials/head') %>
-<div class="wrap page">
-  <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap">
-    <h1 style="margin:0">Admin</h1>
+<%- include('../partials/dash-start') %>
+<% if (section === 'overview') { %>
+  <%
+    const needs = [];
+    if (waitingTradies.length) needs.push({ go: true, title: `${waitingTradies.length} tradie${waitingTradies.length === 1 ? '' : 's'} waiting to be checked`, text: waitingTradies.slice(0, 3).map(t => t.business_name).join(', '), href: '/admin/tradies', cta: 'Check' });
+    if (adminCounts.reviews) needs.push({ go: true, title: `${adminCounts.reviews} review${adminCounts.reviews === 1 ? '' : 's'} to check`, text: 'Nothing goes on a profile until you approve it.', href: '/admin/reviews', cta: 'Check' });
+    if (adminCounts.disputes) needs.push({ go: true, title: `${adminCounts.disputes} card dispute${adminCounts.disputes === 1 ? '' : 's'}`, text: 'Answer these in Stripe before the deadline.', href: '/admin/payments', cta: 'View' });
+    if (health.open_no_quotes) needs.push({ go: false, title: `${health.open_no_quotes} open job${health.open_no_quotes === 1 ? '' : 's'} with no quotes`, text: 'Worth ringing a tradie in that trade.', href: '/admin/jobs', cta: 'View' });
+    if (adminCounts.failedEmails) needs.push({ go: false, title: `${adminCounts.failedEmails} email${adminCounts.failedEmails === 1 ? '' : 's'} failed this week`, text: 'Someone may have missed a message from us.', href: '/admin/emails', cta: 'View' });
+  %>
+  <div class="dash-head">
+    <div>
+      <p class="eyebrow">G'day <%= user.name.split(' ')[0] %></p>
+      <h1>Overview</h1>
+    </div>
     <div class="actions">
-      <a class="btn small <%= reviewsWaiting ? 'accent' : 'ghost' %>" href="/admin/reviews">Reviews<%= reviewsWaiting ? ` to check (${reviewsWaiting})` : '' %></a>
       <a class="btn ghost small" href="/admin/flyer/tradies">Tradie flyer</a>
       <a class="btn ghost small" href="/admin/flyer/customers">Customer flyer</a>
-      <% if (can('team')) { %><a class="btn ghost small" href="/team">Tradebench staff</a><% } else { %><span class="tag">Support access</span><% } %>
+      <% if (can('team')) { %><a class="btn ghost small" href="/team">Staff</a><% } else { %><span class="tag">Support access</span><% } %>
     </div>
   </div>
 
-  <div class="stats" style="margin-top:24px">
-    <div><span>Fees earned</span><b><%= money(totals.fees_earned) %></b></div>
-    <div><span>Currently held</span><b><%= money(totals.held) %></b></div>
-    <div><span>Job value paid out</span><b><%= money(totals.volume) %></b></div>
-    <div><span>Tradies waiting</span><b><%= tradies.filter(t => t.status === 'pending').length %></b></div>
+  <div class="kpis">
+    <div class="kpi"><span>Fees earned</span><b><%= money(totals.fees_earned) %></b><small><%= money(totals.held) %> held right now</small></div>
+    <div class="kpi"><span>Job value paid out</span><b><%= money(totals.volume) %></b><small><%= health.paid_30d %> paid in 30 days</small></div>
+    <div class="kpi"><span>Live tradies</span><b><%= health.tradies_live %></b><small><%= health.tradies_payouts %> with payouts on</small></div>
+    <div class="kpi"><span>Jobs in 30 days</span><b><%= health.jobs_30d %></b><small><%= health.quotes_per_job ?? 0 %> quotes per job (aim for 3+)</small></div>
   </div>
 
-  <h2 id="users" style="font-size:1.4rem">Users</h2>
+  <%- include('../partials/jobs-bar', { action: '/admin/jobs', placeholder: 'Search jobs by title, suburb, customer or number', value: '' }) %>
+
+  <div class="dash-cols">
+    <div>
+      <section class="card">
+        <div class="card-head"><h2>Needs you</h2></div>
+        <% if (!needs.length) { %>
+          <p class="muted small" style="margin:0">All caught up. Nothing waiting on you.</p>
+        <% } else { %>
+          <ul class="action-list">
+            <% needs.forEach(n => { %>
+              <li>
+                <span class="dot <%= n.go ? 'go' : 'wait' %>" aria-hidden="true"></span>
+                <span><strong><%= n.title %></strong><small><%= n.text %></small></span>
+                <a class="btn small <%= n.go ? 'accent' : 'ghost' %>" href="<%= n.href %>"><%= n.cta %></a>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Latest jobs</h2><a href="/admin/jobs">All jobs</a></div>
+        <% if (!jobs.length) { %>
+          <p class="muted small" style="margin:0">No jobs yet.</p>
+        <% } else { %>
+          <ul class="mini-list">
+            <% jobs.forEach(j => { %>
+              <li>
+                <a href="/jobs/<%= j.id %>"><strong><%= j.title %></strong></a>
+                <small><%= j.customer_name %>, <%= j.suburb %> &middot; <%= j.quote_count %> quote<%= j.quote_count === 1 ? '' : 's' %> &middot; <%= ago(j.created_at) %></small>
+                <span class="tag <%= j.status %>"><%= STATUS_LABEL[j.status] %></span>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <div class="card-head"><h2>Latest messages</h2><a href="/messages">All messages</a></div>
+        <% if (!threads.length) { %>
+          <p class="muted small" style="margin:0">No conversations yet. When customers and tradies message about a job, it shows here.</p>
+        <% } else { %>
+          <ul class="mini-list">
+            <% threads.forEach(t => { %>
+              <li>
+                <a href="/messages/<%= t.job_id %>/<%= t.tradie_id %>"><strong><%= t.title %></strong></a>
+                <small><%= t.other_name %> &middot; <%= t.last.from_side === 'tradie' ? 'tradie' : 'customer' %> wrote <%= ago(t.last.created_at) %></small>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>New accounts</h2><a href="/admin/users">People</a></div>
+        <%- include('../partials/bar-chart', { months: signups.slice(-6), counts: true, width: 340, height: 180, label: 'New customer and tradie accounts in each of the last six months' }) %>
+        <p class="small muted" style="margin:8px 0 0"><%= users.new_7d %> this week, <%= users.new_30d %> in 30 days. <%= users.customers %> customers, <%= users.tradies %> tradie businesses.</p>
+      </section>
+    </div>
+  </div>
+
+<% } else if (section === 'jobs') { %>
+  <div class="dash-head"><h1>Jobs</h1></div>
+  <%- include('../partials/jobs-bar', { action: '/admin/jobs', placeholder: 'Search jobs by title, suburb, customer or number', value: query }) %>
+  <% if (query) { %><p class="small muted"><%= jobs.length %> job<%= jobs.length === 1 ? '' : 's' %> matching "<%= query %>". <a href="/admin/jobs">Show all</a></p><% } %>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Job</th><th>Customer</th><th>Suburb</th><th class="num">Quotes</th><th>Status</th><th>Posted</th></tr></thead>
+      <tbody>
+        <% if (!jobs.length) { %><tr><td colspan="6" class="muted">No jobs yet.</td></tr><% } %>
+        <% jobs.forEach(j => { %>
+          <tr>
+            <td><span class="mono muted">#<%= String(j.id).padStart(4, '0') %></span>&nbsp; <a href="/jobs/<%= j.id %>"><%= j.title %></a></td>
+            <td><%= j.customer_name %></td>
+            <td><%= j.suburb %></td>
+            <td class="num"><%= j.quote_count %></td>
+            <td><span class="tag <%= j.status %>"><%= STATUS_LABEL[j.status] %></span></td>
+            <td class="muted"><%= ago(j.created_at) %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+
+<% } else if (section === 'tradies') { %>
+  <div class="dash-head"><h1>Tradies</h1></div>
+  <p class="muted" style="max-width:720px">Check the ABN on the ABR (click it), the licence and the insurance before approving. Waiting tradies are at the top.</p>
+  <div class="table-wrap" style="margin-bottom:48px">
+    <table>
+      <thead><tr><th>Business</th><th>ABN</th><th>Licence / insurance</th><th>Contact</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <% if (!tradies.length) { %><tr><td colspan="6" class="muted">No tradies yet.</td></tr><% } %>
+        <% tradies.forEach(t => { %>
+          <tr>
+            <td><strong><%= t.business_name %></strong><br><span class="small muted"><%= tradeNames(t).join(', ') %></span></td>
+            <td class="mono"><a href="https://abr.business.gov.au/ABN/View?abn=<%= t.abn %>" target="_blank" rel="noopener"><%= formatAbn(t.abn) %></a></td>
+            <td class="small"><%= t.licence_no || 'No licence given' %><br><%= t.insurer %>, exp. <%= t.insurance_expiry %></td>
+            <td class="small"><%= t.name %><br><a href="mailto:<%= t.email %>"><%= t.email %></a> <% if (t.email_verified_at) { %><span class="tag verified">confirmed</span><% } else { %><span class="tag pending">not confirmed</span><% } %><br><%= t.phone %></td>
+            <td><span class="tag <%= t.status %>"><%= t.status %></span><% if (t.payouts_enabled) { %><br><span class="small muted">payouts on</span><% } %></td>
+            <td>
+              <div class="actions">
+                <% if (t.status !== 'approved') { %>
+                  <form method="post" action="/admin/tradies/<%= t.user_id %>/approve"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small">Approve</button></form>
+                <% } %>
+                <% if (t.status !== 'rejected') { %>
+                  <form method="post" action="/admin/tradies/<%= t.user_id %>/reject" data-confirm="Reject <%= t.business_name %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost small">Reject</button></form>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+
+<% } else if (section === 'users') { %>
+  <div class="dash-head"><h1>People</h1></div>
   <div class="stats" style="margin-bottom:20px">
     <div><span>Customers</span><b><%= users.customers %></b></div>
     <div><span>Tradie businesses</span><b><%= users.tradies %></b></div>
@@ -29,7 +160,7 @@
       <dl class="kv">
         <dt>Customer accounts</dt><dd><%= users.customers %> <span class="small muted">(<%= users.customers_posted %> have posted a job)</span></dd>
         <dt>Tradies approved</dt><dd><%= users.tradies_approved %> <span class="small muted">can quote now</span></dd>
-        <dt>Tradies waiting for you</dt><dd><%= users.tradies_pending %><% if (users.tradies_pending) { %> <a class="small" href="#tradies">check them</a><% } %></dd>
+        <dt>Tradies waiting for you</dt><dd><%= users.tradies_pending %><% if (users.tradies_pending) { %> <a class="small" href="/admin/tradies">check them</a><% } %></dd>
         <dt>Tradies not finished</dt><dd><%= users.tradies_unfinished %> <span class="small muted">signed up, no business details yet</span></dd>
         <% if (users.tradies_rejected) { %><dt>Tradies rejected</dt><dd><%= users.tradies_rejected %></dd><% } %>
         <dt>Team logins</dt><dd><%= users.team %> <span class="small muted">workers, managers and staff on someone's account</span></dd>
@@ -68,81 +199,15 @@
     </div>
   </details>
 
-  <div class="split" style="margin:8px 0 48px;gap:40px">
-    <div>
-      <h2 style="font-size:1.2rem">Last 30 days</h2>
-      <dl class="kv">
-        <dt>Jobs posted</dt><dd><%= health.jobs_30d %></dd>
-        <dt>Quotes per job</dt><dd><%= health.quotes_per_job ?? 0 %> <span class="small muted">(aim for 3+)</span></dd>
-        <dt>Jobs paid</dt><dd><%= health.paid_30d %></dd>
-        <dt>Open jobs with no quotes</dt><dd><%= health.open_no_quotes %><% if (health.open_no_quotes) { %> <span class="small muted">ring a tradie</span><% } %></dd>
-        <dt>Live tradies</dt><dd><%= health.tradies_live %> <span class="small muted">(<%= health.tradies_payouts %> with payouts on)</span></dd>
-        <% if (health.disputes) { %><dt>Card disputes</dt><dd style="color:var(--bad)"><%= health.disputes %> open</dd><% } %>
-      </dl>
-    </div>
-    <div>
-      <h2 style="font-size:1.2rem">Set-up</h2>
-      <dl class="kv">
-        <% setup.forEach(([label, value, good]) => { %>
-          <dt><%= label %></dt><dd><span style="color:<%= good ? 'var(--ok)' : 'var(--warn)' %>">●</span> <%= value %></dd>
-        <% }) %>
-      </dl>
-    </div>
-  </div>
 
-  <h2 id="sources" style="font-size:1.4rem">Where people came from (last 30 days)</h2>
-  <div class="dash-cols" style="margin-bottom:40px">
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Link or site</th><th class="num">Sign-ups</th><th class="num">Jobs</th></tr></thead>
-        <tbody>
-          <% if (!sources.length) { %><tr><td colspan="3" class="muted">Nothing yet.</td></tr><% } %>
-          <% sources.forEach(s => { %><tr><td><%= s.source %></td><td class="num"><%= s.signups %></td><td class="num"><%= s.jobs %></td></tr><% }) %>
-        </tbody>
-      </table>
-      <p class="small muted">Tag links so they show up here, e.g. <code>trade-bench.com/quick-jobs?utm_source=flyer&amp;utm_campaign=morley-dec</code>.</p>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>"How did you hear about us?"</th><th class="num">Sign-ups</th></tr></thead>
-        <tbody>
-          <% if (!heard.length) { %><tr><td colspan="2" class="muted">Nothing yet.</td></tr><% } %>
-          <% heard.forEach(h => { %><tr><td><%= heardName[h.heard] || h.heard %></td><td class="num"><%= h.n %></td></tr><% }) %>
-        </tbody>
-      </table>
-    </div>
+<% } else if (section === 'payments') { %>
+  <div class="dash-head"><h1>Payments</h1></div>
+  <div class="kpis">
+    <div class="kpi"><span>Fees earned</span><b><%= money(totals.fees_earned) %></b></div>
+    <div class="kpi"><span>Currently held</span><b><%= money(totals.held) %></b></div>
+    <div class="kpi"><span>Job value paid out</span><b><%= money(totals.volume) %></b></div>
+    <div class="kpi"><span>Card disputes</span><b><%= adminCounts.disputes %></b></div>
   </div>
-
-  <h2 id="tradies" style="font-size:1.4rem">Tradies</h2>
-  <div class="table-wrap" style="margin-bottom:48px">
-    <table>
-      <thead><tr><th>Business</th><th>ABN</th><th>Licence / insurance</th><th>Contact</th><th>Status</th><th></th></tr></thead>
-      <tbody>
-        <% if (!tradies.length) { %><tr><td colspan="6" class="muted">No tradies yet.</td></tr><% } %>
-        <% tradies.forEach(t => { %>
-          <tr>
-            <td><strong><%= t.business_name %></strong><br><span class="small muted"><%= tradeNames(t).join(', ') %></span></td>
-            <td class="mono"><a href="https://abr.business.gov.au/ABN/View?abn=<%= t.abn %>" target="_blank" rel="noopener"><%= formatAbn(t.abn) %></a></td>
-            <td class="small"><%= t.licence_no || 'No licence given' %><br><%= t.insurer %>, exp. <%= t.insurance_expiry %></td>
-            <td class="small"><%= t.name %><br><a href="mailto:<%= t.email %>"><%= t.email %></a> <% if (t.email_verified_at) { %><span class="tag verified">confirmed</span><% } else { %><span class="tag pending">not confirmed</span><% } %><br><%= t.phone %></td>
-            <td><span class="tag <%= t.status %>"><%= t.status %></span><% if (t.payouts_enabled) { %><br><span class="small muted">payouts on</span><% } %></td>
-            <td>
-              <div class="actions">
-                <% if (t.status !== 'approved') { %>
-                  <form method="post" action="/admin/tradies/<%= t.user_id %>/approve"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small">Approve</button></form>
-                <% } %>
-                <% if (t.status !== 'rejected') { %>
-                  <form method="post" action="/admin/tradies/<%= t.user_id %>/reject" data-confirm="Reject <%= t.business_name %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost small">Reject</button></form>
-                <% } %>
-              </div>
-            </td>
-          </tr>
-        <% }) %>
-      </tbody>
-    </table>
-  </div>
-
-  <h2 id="payments" style="font-size:1.4rem">Payments</h2>
   <div class="table-wrap" style="margin-bottom:48px">
     <table>
       <thead><tr><th>Job</th><th>Tradie</th><th class="num">Amount</th><th class="num">Fee</th><th>Status</th><th></th></tr></thead>
@@ -170,27 +235,10 @@
     </table>
   </div>
 
-  <h2 style="font-size:1.4rem">Recent jobs</h2>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Job</th><th>Customer</th><th>Suburb</th><th class="num">Quotes</th><th>Status</th><th>Posted</th></tr></thead>
-      <tbody>
-        <% if (!jobs.length) { %><tr><td colspan="6" class="muted">No jobs yet.</td></tr><% } %>
-        <% jobs.forEach(j => { %>
-          <tr>
-            <td><span class="mono muted">#<%= String(j.id).padStart(4, '0') %></span>&nbsp; <a href="/jobs/<%= j.id %>"><%= j.title %></a></td>
-            <td><%= j.customer_name %></td>
-            <td><%= j.suburb %></td>
-            <td class="num"><%= j.quote_count %></td>
-            <td><span class="tag <%= j.status %>"><%= STATUS_LABEL[j.status] %></span></td>
-            <td class="muted"><%= ago(j.created_at) %></td>
-          </tr>
-        <% }) %>
-      </tbody>
-    </table>
-  </div>
 
-  <h2 id="emails" style="font-size:1.4rem">Recent emails</h2>
+<% } else if (section === 'emails') { %>
+  <div class="dash-head"><h1>Emails</h1></div>
+  <p class="muted">The last 40 emails the site sent.</p>
   <div class="table-wrap" style="margin-bottom:48px">
     <table>
       <thead><tr><th>When</th><th>To</th><th>What</th><th>Status</th></tr></thead>
@@ -207,5 +255,54 @@
       </tbody>
     </table>
   </div>
-</div>
-<%- include('../partials/foot') %>
+
+<% } else if (section === 'setup') { %>
+  <div class="dash-head"><h1>Set-up and growth</h1></div>
+  <div class="split" style="margin:0 0 40px;gap:40px">
+    <div>
+      <h2 style="font-size:1.2rem">Last 30 days</h2>
+      <dl class="kv">
+        <dt>Jobs posted</dt><dd><%= health.jobs_30d %></dd>
+        <dt>Quotes per job</dt><dd><%= health.quotes_per_job ?? 0 %> <span class="small muted">(aim for 3+)</span></dd>
+        <dt>Jobs paid</dt><dd><%= health.paid_30d %></dd>
+        <dt>Open jobs with no quotes</dt><dd><%= health.open_no_quotes %><% if (health.open_no_quotes) { %> <span class="small muted">ring a tradie</span><% } %></dd>
+        <dt>Live tradies</dt><dd><%= health.tradies_live %> <span class="small muted">(<%= health.tradies_payouts %> with payouts on)</span></dd>
+        <% if (health.disputes) { %><dt>Card disputes</dt><dd style="color:var(--bad)"><%= health.disputes %> open</dd><% } %>
+      </dl>
+    </div>
+    <div>
+      <h2 style="font-size:1.2rem">Set-up</h2>
+      <dl class="kv">
+        <% setup.forEach(([label, value, good]) => { %>
+          <dt><%= label %></dt><dd><span style="color:<%= good ? 'var(--ok)' : 'var(--warn)' %>">●</span> <%= value %></dd>
+        <% }) %>
+      </dl>
+    </div>
+  </div>
+
+  <h2 style="font-size:1.2rem">Where people came from (last 30 days)</h2>
+  <div class="dash-cols" style="margin-bottom:40px">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Link or site</th><th class="num">Sign-ups</th><th class="num">Jobs</th></tr></thead>
+        <tbody>
+          <% if (!sources.length) { %><tr><td colspan="3" class="muted">Nothing yet.</td></tr><% } %>
+          <% sources.forEach(s => { %><tr><td><%= s.source %></td><td class="num"><%= s.signups %></td><td class="num"><%= s.jobs %></td></tr><% }) %>
+        </tbody>
+      </table>
+      <p class="small muted">Tag links so they show up here, e.g. <code>trade-bench.com/quick-jobs?utm_source=flyer&amp;utm_campaign=morley-dec</code>.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>"How did you hear about us?"</th><th class="num">Sign-ups</th></tr></thead>
+        <tbody>
+          <% if (!heard.length) { %><tr><td colspan="2" class="muted">Nothing yet.</td></tr><% } %>
+          <% heard.forEach(h => { %><tr><td><%= heardName[h.heard] || h.heard %></td><td class="num"><%= h.n %></td></tr><% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+
+<% } %>
+<%- include('../partials/dash-end') %>

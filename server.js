@@ -7,7 +7,7 @@ const compression = require('compression');
 
 const config = require('./src/config');
 const { locals, formatAbn } = require('./src/helpers');
-const { loadSession, verifyCsrf } = require('./src/middleware');
+const { loadSession, verifyCsrf, flash, homeFor } = require('./src/middleware');
 const seo = require('./src/seo');
 const { TRADE_INFO, REGION_INFO } = require('./src/seo-content');
 const { QUICK_JOBS, GROUPS: QUICK_GROUPS, quickBySlug, quickName, FEATURED: QUICK_FEATURED, searchText: quickSearchText } = require('./src/quickjobs');
@@ -95,7 +95,13 @@ app.use(
 // The site never needs the camera, microphone, location or payment APIs, so pages can't ask for them.
 app.use((req, res, next) => {
   res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+  // Lets supporting browsers fetch a page as the pointer rests on its link, so it opens instantly.
+  // Links that change something when opened are left out (public/speculation-rules.json).
+  res.set('Speculation-Rules', '"/speculation-rules.json"');
   next();
+});
+app.get('/speculation-rules.json', (req, res) => {
+  res.type('application/speculationrules+json').sendFile(path.join(__dirname, 'public', 'speculation-rules.json'), { maxAge: config.isProd ? '1d' : 0 });
 });
 
 // Stripe needs the raw body to verify webhook signatures, so this is mounted before the body parsers.
@@ -156,6 +162,17 @@ app.use(require('./src/routes/dashboard'));
 app.use('/admin', require('./src/routes/admin'));
 
 app.use((req, res) => {
+  // A logged-in person on a dashboard address that doesn't exist (an old link, or a page for a
+  // different kind of account) goes to their own dashboard rather than a dead end.
+  if (req.user && req.method === 'GET' && /^\/(dashboard|work|team|invoices|admin)(\/|$)/.test(req.path)) {
+    flash(req, 'info', "That page isn't part of your account, so here's your dashboard.");
+    return res.redirect(homeFor(req.user));
+  }
+  // Logged so broken links can be found and fixed: the path only (no query string, which can hold
+  // tokens), and where the link was, if it was on this site.
+  const from = String(req.get('referer') || '');
+  const fromHere = from.startsWith(config.siteUrl) ? from.slice(config.siteUrl.length).split('?')[0] : from ? 'another site' : 'typed or bookmarked';
+  if (!/\.(php|env|asp|aspx|jsp|cgi|git)|wp-|xmlrpc/i.test(req.path)) console.log(`404 ${req.method} ${req.path.slice(0, 120)} (from ${fromHere.slice(0, 120)})`);
   res.locals.robots = 'noindex, follow';
   res.status(404).render('pages/error', {
     title: 'Page not found',

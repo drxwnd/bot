@@ -178,7 +178,7 @@ test('the admin page counts users by type', async () => {
   const admin = browser();
   await admin.get('/login');
   await admin.post('/login', { email: 'boss@test.local', password: 'longpassword' });
-  const res = await admin.get('/admin');
+  const res = await admin.get('/admin/users');
   assert.strictEqual(res.status, 200);
   // From the tests above: Mia posted a job as a new customer, Terry signed up as a tradie with no
   // business details yet, and the disabled login used for the "email taken" check isn't counted.

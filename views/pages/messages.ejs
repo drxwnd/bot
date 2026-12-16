@@ -1,4 +1,4 @@
-<% const dash = user.role !== 'admin'; %>
+<% const dash = true; %>
 <% if (dash) { %><%- include('../partials/dash-start') %><% } else { %><%- include('../partials/head') %><div class="wrap page"><% } %>
 <div class="dash-head"><h1>Messages</h1></div>
 <% if (!threads.length) { %>
