@@ -6,6 +6,7 @@ const indexnow = require('../indexnow');
 const { flash, requireRole } = require('../middleware');
 const messages = require('../messages');
 const licences = require('../licences');
+const pro = require('../pro');
 const { can } = require('../permissions');
 const config = require('../config');
 const QRCode = require('qrcode');
@@ -184,9 +185,20 @@ function searchJobs(jobs, query) {
 }
 
 // The admin dashboard: an overview, then one page per area, all with the same side menu.
+// Pro members and boosts. Monthly Pro income is members x today's price (Stripe has the exact figures).
+const extrasQ = db.prepare(`
+  SELECT
+    (SELECT COUNT(*) FROM tradie_profiles p WHERE ${pro.proSql('p')} AND p.pro_sub_id IS NOT NULL AND p.pro_cancelling = 0) AS pro_renewing,
+    (SELECT COUNT(*) FROM tradie_profiles p WHERE ${pro.proSql('p')}) AS pro_members,
+    (SELECT COUNT(*) FROM purchases WHERE kind = 'boost' AND status = 'paid' AND paid_at > datetime('now', '-30 days')) AS boosts_30d,
+    (SELECT COALESCE(SUM(amount_cents), 0) FROM purchases WHERE kind = 'boost' AND status = 'paid' AND paid_at > datetime('now', '-30 days')) AS boost_cents_30d,
+    (SELECT COALESCE(SUM(amount_cents), 0) FROM purchases WHERE status = 'paid') AS extras_total`);
+const extras = () => ({ ...extrasQ.get(), proPrice: config.proMonthlyCents });
+
 router.get('/', (req, res) => {
   const tradies = q.tradies.all();
   res.render('pages/admin', {
+    extras: extras(),
     title: 'Admin',
     section: 'overview',
     dashNav: 'overview',
@@ -224,7 +236,7 @@ router.get('/users', (req, res) => {
 });
 
 router.get('/payments', (req, res) => {
-  res.render('pages/admin', { title: 'Payments', section: 'payments', dashNav: 'payments', payments: q.payments.all(), totals: q.totals.get(), charts: chartMonths() });
+  res.render('pages/admin', { title: 'Payments', section: 'payments', dashNav: 'payments', payments: q.payments.all(), totals: q.totals.get(), charts: chartMonths(), extras: extras() });
 });
 
 router.get('/emails', (req, res) => {

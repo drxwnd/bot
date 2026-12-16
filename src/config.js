@@ -46,6 +46,14 @@ const config = {
   testPayers: String(process.env.TEST_PAYERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Optional fee added on top for the customer at checkout ("Tradebench service fee": our service of holding the money and checking tradies, the same however they pay, so it isn't a card surcharge). 0 turns it off.
   customerFeePercent: Number(process.env.CUSTOMER_FEE_PERCENT || 0),
+  // Tradebench Pro, a monthly membership for tradies (0 turns it off): first look at bigger jobs, shown
+  // first to customers (labelled Featured), and customers can invite them to quote.
+  proMonthlyCents: Math.round(Number(process.env.PRO_MONTHLY_DOLLARS ?? 49) * 100),
+  // How long Pro members have bigger jobs to themselves before everyone else is told about them.
+  earlyAccessHours: Number(process.env.EARLY_ACCESS_HOURS ?? 3),
+  // Boost: a one-off payment by a customer to pin their job to the top and alert tradies again (0 = off).
+  boostCents: Math.round(Number(process.env.BOOST_DOLLARS ?? 19) * 100),
+  boostDays: Number(process.env.BOOST_DAYS ?? 7),
 
   // Email. Set one of these to send for real. Without one, emails are logged (and kept in the
   // emails table) instead of sent.
@@ -88,6 +96,10 @@ for (const [name, value, max] of [
   ['RELEASE_HOLD_DAYS', config.releaseHoldDays, 60],
   ['NEW_TRADIE_HOLD_DAYS', config.newTradieHoldDays, 60],
   ['NEW_TRADIE_JOBS', config.newTradieJobs, 100],
+  ['PRO_MONTHLY_DOLLARS', config.proMonthlyCents / 100, 1000],
+  ['EARLY_ACCESS_HOURS', config.earlyAccessHours, 48],
+  ['BOOST_DOLLARS', config.boostCents / 100, 500],
+  ['BOOST_DAYS', config.boostDays, 60],
 ]) {
   if (!Number.isFinite(value) || value < 0 || value > max) {
     throw new Error(`${name} must be a number between 0 and ${max} (it's set to "${value}")`);

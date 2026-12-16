@@ -1,8 +1,10 @@
-<a class="job-row" href="/jobs/<%= job.id %>">
+<a class="job-row<%= job.boosted ? ' is-boosted' : '' %>" href="/jobs/<%= job.id %>">
   <span class="n">#<%= String(job.id).padStart(4, '0') %></span>
   <span class="t"><%= job.title %></span>
   <span class="r"><%= ago(job.created_at) %></span>
   <span class="m">
+    <% if (job.boosted) { %><span class="boost-mark">Boosted</span><% } %>
+    <% if (job.early_until && new Date(job.early_until.replace(' ', 'T') + 'Z') > new Date()) { %><span class="first-mark">Pro first look</span><% } %>
     <% if (job.quick) { %><span class="quick-mark">Quick job</span><% } %>
     <% if (job.sector && job.sector !== 'housing') { %><span class="sector-mark"><%= sectorName[job.sector] %></span><% } %>
     <span><%= tradeName[job.trade] %></span>

@@ -1,0 +1,57 @@
+<%- include('../partials/dash-start') %>
+<div class="dash-head">
+  <div>
+    <p class="eyebrow">For tradies</p>
+    <h1>Tradebench Pro</h1>
+    <p class="muted" style="margin:6px 0 0;max-width:640px">Get to the bigger jobs before anyone else, and be the first tradies customers see.</p>
+  </div>
+</div>
+
+<% if (joined && active) { %><div class="notice success">You're Pro. Bigger jobs in your trades and areas now come to you first.</div><% } %>
+
+<section class="card pro-card<%= active ? ' is-on' : '' %>">
+  <div class="pro-top">
+    <div>
+      <span class="pro-mark big">Pro</span>
+      <p class="pro-price"><b><%= money(price) %></b> a month</p>
+      <p class="small muted" style="margin:0">Cancel any time. You keep Pro until the end of the month you've paid for.</p>
+    </div>
+    <div class="pro-action">
+      <% if (active) { %>
+        <p class="small" style="margin:0 0 8px"><strong>You're Pro</strong><br><%= profile.pro_sub_id ? (profile.pro_cancelling ? 'Ends' : 'Renews') : 'Ends' %> <%= shortDate(profile.pro_until) %></p>
+        <% if (profile.pro_sub_id && !profile.pro_cancelling) { %>
+          <form method="post" action="/dashboard/pro/cancel" data-confirm="Stop Pro renewing? You keep it until <%= shortDate(profile.pro_until) %>."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost small">Cancel Pro</button></form>
+        <% } else if (profile.pro_sub_id && profile.pro_cancelling) { %>
+          <form method="post" action="/dashboard/pro/resume"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small">Keep Pro</button></form>
+        <% } %>
+      <% } else if (!approved) { %>
+        <p class="small muted" style="margin:0">You can join once we've checked your business details.</p>
+      <% } else if (!canPay) { %>
+        <p class="small muted" style="margin:0">Card payments switch on shortly.</p>
+      <% } else { %>
+        <form method="post" action="/dashboard/pro"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn accent">Get Pro for <%= money(price) %>/month</button></form>
+      <% } %>
+    </div>
+  </div>
+
+  <ul class="pro-perks">
+    <li>
+      <strong>First look at bigger jobs</strong>
+      <span>Jobs with a budget over $2,000, and mining jobs, go to Pro members <%= hours %> hours before anyone else. Only Pro members can quote on them during that time.</span>
+    </li>
+    <li>
+      <strong>Shown first to customers</strong>
+      <span>You're at the top of the tradie lists for your trades and areas, and first in the "Tradies for this job" box customers see after posting. You're labelled Pro.</span>
+    </li>
+    <li>
+      <strong>Invites to quote</strong>
+      <span>Customers can ask you to quote on their job, and you get an email straight away.</span>
+    </li>
+    <li>
+      <strong>Pro badge on your quotes</strong>
+      <span>Customers see the Pro badge next to your name when they compare quotes.</span>
+    </li>
+  </ul>
+  <p class="small muted" style="margin:16px 0 0">Pro doesn't change your rating, reviews or the fee on jobs, and customers still pick the quote they like best. We tell customers that Pro tradies pay to be shown first.</p>
+</section>
+<%- include('../partials/dash-end') %>

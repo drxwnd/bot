@@ -26,14 +26,14 @@ const q = {
     WHERE status = 'open' AND (@trade IS NULL OR trade = @trade) AND (@region IS NULL OR region = @region)
     ORDER BY created_at DESC LIMIT 10`),
   tradies: db.prepare(`
-    SELECT u.id, p.business_name, p.trades, p.other_trade, p.years_trading,
+    SELECT u.id, p.business_name, p.trades, p.other_trade, p.years_trading, ${require('../pro').proSql('p')} AS pro,
       (SELECT ROUND(AVG(rating), 1) FROM public_ratings WHERE tradie_id = u.id) AS rating,
       (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = u.id) AS review_count
     FROM tradie_profiles p JOIN users u ON u.id = p.user_id
     WHERE p.status = 'approved'
       AND (@trade IS NULL OR (',' || p.trades || ',') LIKE ('%,' || @trade || ',%'))
       AND (@region IS NULL OR (',' || p.regions || ',') LIKE ('%,' || @region || ',%'))
-    ORDER BY review_count DESC, p.approved_at ASC LIMIT 12`),
+    ORDER BY pro DESC, review_count DESC, p.approved_at ASC LIMIT 12`),
   // Trade + area pairs that have something real on them, so only those get indexed.
   activeCombos: db.prepare(`
     SELECT DISTINCT trade, region FROM jobs WHERE status = 'open'

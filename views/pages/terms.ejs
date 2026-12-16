@@ -31,6 +31,14 @@
     <li>Only release payment once the work is complete. Releasing payment tells us the job has been done to your satisfaction.</li>
   </ul>
 
+  <% if (proMonthlyCents || boostCents) { %>
+    <h2>Pro membership and boosts</h2>
+    <ul>
+      <% if (proMonthlyCents) { %><li>Tradebench Pro is a monthly membership for tradies (<%= money(proMonthlyCents) %> a month unless we tell you otherwise before your next renewal). Pro members get the first look at bigger jobs (a budget over $2,000, or mining work) for a few hours before other tradies, are shown first in lists of tradies and in suggestions to customers, and can be invited by customers to quote. Pro tradies are labelled "Pro" wherever they're shown first, and we tell customers they pay to be shown first. Pro doesn't change ratings, reviews or the fees on jobs, and customers choose freely between quotes. It renews each month until cancelled; cancelling stops the next renewal, and you keep Pro until the end of the month paid for. Months already paid aren't refunded, except where the Australian Consumer Law says otherwise.</li><% } %>
+      <% if (boostCents) { %><li>A customer can boost an open job for a one-off <%= money(boostCents) %>. A boosted job is shown at the top of the job lists with a "Boosted" label for the number of days stated when you buy it, and matching tradies are alerted again. A boost doesn't guarantee any number of quotes. It isn't refunded if you close the job or don't get the quotes you hoped for, except where the Australian Consumer Law says otherwise, or if we couldn't show the job as described.</li><% } %>
+    </ul>
+  <% } %>
+
   <h2>5. Payments</h2>
   <p>Payments are processed by Stripe. When a customer pays for an accepted quote, we hold the funds until the customer releases them, or until we decide a dispute.<% if (releaseHoldDays) { %> To protect customers and tradies from card fraud, a payment isn't paid out until at least <%= releaseHoldDays %> days after it was made (<%= newTradieHoldDays %> days for a tradie's first <%= newTradieJobs %> paid jobs), even if the customer releases it sooner. A release before then is recorded and paid out automatically when that time is up.<% } %> Tradies receive payouts to the bank account connected to their Stripe account, which is subject to Stripe's own terms.</p>
   <p>If a job doesn't go ahead or there's a dispute before payment is released, contact us. We may refund the customer, release the payment to the tradie, or split it, based on the information both parties give us. We'll act reasonably and in good faith, but we are not a court or tribunal, and either party may still take the matter to Consumer Protection WA, the State Administrative Tribunal or another appropriate body.</p>

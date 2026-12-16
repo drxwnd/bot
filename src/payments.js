@@ -220,6 +220,8 @@ async function confirmCheckoutSession(sessionOrId) {
     typeof sessionOrId === 'string'
       ? await stripe.checkout.sessions.retrieve(sessionOrId)
       : sessionOrId;
+  // Pro memberships and boosts have their own records (src/pro.js).
+  if (['pro', 'boost'].includes(session.metadata?.kind)) return Boolean(await require('./pro').confirmSession(session));
   if (session.payment_status !== 'paid') return false;
 
   const paymentId = Number(session.metadata?.payment_id);

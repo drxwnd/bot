@@ -118,6 +118,34 @@ addColumn('jobs', 'requirements', 'TEXT');
 // new-job alert went to (for the admin's alerts).
 addColumn('jobs', 'awarded_at', 'TEXT');
 addColumn('jobs', 'alerted', 'INTEGER');
+// Tradebench Pro and Boost (src/pro.js). pro_until: paid up to (plus a day's grace, see pro.js).
+addColumn('tradie_profiles', 'pro_until', 'TEXT');
+addColumn('tradie_profiles', 'pro_sub_id', 'TEXT');
+addColumn('tradie_profiles', 'pro_cancelling', 'INTEGER NOT NULL DEFAULT 0');
+// A boosted job is pinned to the top until then. early_until: bigger jobs go to Pro members first,
+// and everyone else is alerted (and can quote) from then.
+addColumn('jobs', 'boosted_until', 'TEXT');
+addColumn('jobs', 'early_until', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS purchases (
+  id                INTEGER PRIMARY KEY,
+  user_id           INTEGER NOT NULL REFERENCES users(id),
+  kind              TEXT NOT NULL CHECK (kind IN ('pro', 'boost')),
+  job_id            INTEGER REFERENCES jobs(id),
+  amount_cents      INTEGER NOT NULL,
+  status            TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid')),
+  stripe_session_id TEXT,
+  stripe_ref        TEXT,
+  created_at        TEXT NOT NULL DEFAULT (datetime('now')),
+  paid_at           TEXT
+)`);
+// Who's been told about a job (alerts, boosts) and who the customer invited to quote.
+db.exec(`CREATE TABLE IF NOT EXISTS job_alerts (
+  job_id    INTEGER NOT NULL REFERENCES jobs(id),
+  tradie_id INTEGER NOT NULL REFERENCES users(id),
+  invited   INTEGER NOT NULL DEFAULT 0,
+  sent_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (job_id, tradie_id)
+)`);
 // Quick jobs (src/quickjobs.js): the kind of small job this is, or null for an ordinary job.
 addColumn('jobs', 'quick', 'TEXT');
 // When the customer signed the job off and asked for the payment to go to the tradie. The payout

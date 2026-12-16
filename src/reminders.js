@@ -133,6 +133,8 @@ function run() {
 function safeRun() {
   // Sign-offs whose hold after payment has ended get paid out.
   require('./payments').releaseDue().then((n) => n && console.log(`Released ${n} held payment(s)`)).catch((err) => console.error('Releasing held payments failed:', err));
+  // Pro memberships due to renew: check with Stripe.
+  require('./pro').syncSubscriptions().catch((err) => console.error('Checking Pro memberships failed:', err));
   try {
     // Review signals and device logs are kept 12 months.
     require('./reviewguard').prune();

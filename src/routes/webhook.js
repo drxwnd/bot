@@ -41,6 +41,12 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
       case 'charge.dispute.closed':
         payments.disputeClosed(event.data.object);
         break;
+      // Pro memberships: renewed, cancelled or ended (if the endpoint sends these; the hourly check
+      // with Stripe covers it otherwise).
+      case 'customer.subscription.updated':
+      case 'customer.subscription.deleted':
+        require('../pro').applySubscription(event.data.object);
+        break;
       case 'charge.refunded':
         payments.refundedInStripe(event.data.object);
         break;

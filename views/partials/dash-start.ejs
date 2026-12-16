@@ -29,6 +29,7 @@
     items.push({ key: 'reviews', href: '/dashboard/reviews', label: 'Reviews' });
     if (can('profile')) items.push({ key: 'profile', href: '/dashboard/profile', label: 'Business profile' });
     if (can('profile')) items.push({ key: 'licences', href: '/dashboard/licences', label: 'Licences' });
+    if (can('money') && proMonthlyCents > 0) items.push({ key: 'pro', href: '/dashboard/pro', label: 'Pro' });
     if (can('profile') && user.profile) items.push({ key: 'photos', href: '/dashboard/profile/photos', label: 'Logo and photos' });
     if (can('payouts')) items.push({ key: 'payouts', href: '/dashboard/payouts', label: 'Payouts' });
   } else {

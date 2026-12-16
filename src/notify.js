@@ -19,7 +19,7 @@ const q = {
     WHERE q.job_id = ? AND q.status = 'declined'`),
   // Approved tradies who cover the job's trade, area and sector, and haven't turned alerts off.
   matching: db.prepare(`
-    SELECT u.* FROM tradie_profiles p JOIN users u ON u.id = p.user_id
+    SELECT u.*, p.pro_until FROM tradie_profiles p JOIN users u ON u.id = p.user_id
     WHERE p.status = 'approved' AND u.email_alerts = 1
       AND (',' || p.trades || ',') LIKE ('%,' || @trade || ',%')
       AND (',' || p.regions || ',') LIKE ('%,' || @region || ',%')
@@ -27,6 +27,10 @@ const q = {
     LIMIT 300`),
   admins: db.prepare("SELECT * FROM users WHERE role = 'admin' AND (admin_level IS NULL OR admin_level = 'owner')"),
   setAlerted: db.prepare('UPDATE jobs SET alerted = ? WHERE id = ?'),
+  setEarly: db.prepare("UPDATE jobs SET early_until = datetime('now', ?) WHERE id = ?"),
+  markAlerted: db.prepare('INSERT OR IGNORE INTO job_alerts (job_id, tradie_id) VALUES (?, ?)'),
+  alertedIds: db.prepare('SELECT tradie_id FROM job_alerts WHERE job_id = ?'),
+  quotedIds: db.prepare("SELECT tradie_id FROM quotes WHERE job_id = ? AND status != 'withdrawn'"),
   review: db.prepare('SELECT * FROM reviews WHERE id = ?'),
 };
 
@@ -46,14 +50,35 @@ function businessOf(tradieId) {
 // A job that's "something else" goes to handymen, who take on a bit of everything.
 // Emails the matching tradies, then tells the admin how many it reached, so a job nobody will see
 // gets a phone call the same day. `newAccount` when the customer signed up with this job.
+// Tradies who'd get this job: right trade, area and kind of work, and licensed for it if it needs one.
+function matchingFor(job) {
+  const trade = job.trade === 'other' ? 'handyman' : job.trade;
+  const licences = require('./licences');
+  return q.matching.all({ trade, region: job.region, sector: job.sector })
+    .filter((t) => t.id !== job.customer_id && licences.canWork(t.id, trade));
+}
+
+function alertJob(tradies, job, kind) {
+  for (const t of tradies) {
+    send(t, kind === 'boosted' ? 'boosted_job' : 'new_job', E.newJob(t, job, kind));
+    q.markAlerted.run(job.id, t.id);
+  }
+}
+
+// A bigger job with Pro members who'd want it goes to them first; everyone else hears when the
+// first look ends (jobOpened, from pro.openEarlyJobs).
 function jobPosted(jobId, { newAccount = false } = {}) {
   const job = q.job.get(jobId);
   if (!job) return;
-  const trade = job.trade === 'other' ? 'handyman' : job.trade;
-  const licences = require('./licences');
-  const tradies = q.matching.all({ trade, region: job.region, sector: job.sector })
-    .filter((t) => t.id !== job.customer_id && licences.canWork(t.id, trade));
-  for (const t of tradies) send(t, 'new_job', E.newJob(t, job));
+  const pro = require('./pro');
+  const tradies = matchingFor(job);
+  const pros = tradies.filter(pro.isPro);
+  if (pros.length && pro.firstLookApplies(job)) {
+    q.setEarly.run(`+${config.earlyAccessHours} hours`, job.id);
+    alertJob(pros, job, 'first');
+  } else {
+    alertJob(tradies, job, null);
+  }
   q.setAlerted.run(tradies.length, job.id);
   const customer = q.user.get(job.customer_id);
   for (const a of admins()) send(a, 'admin_new_job', E.newJobForAdmin(a, job, customer, tradies.length, newAccount));
@@ -159,6 +184,32 @@ function tradieSubmitted(tradieId) {
   for (const a of admins()) send(a, 'admin_new_tradie', E.newTradieForReview(a, tradie, profile));
 }
 
+// The Pro first look is over: everyone else who'd get the job hears now.
+function jobOpened(jobId) {
+  const job = q.job.get(jobId);
+  if (!job || job.status !== 'open') return 0;
+  const told = new Set(q.alertedIds.all(job.id).map((r) => r.tradie_id));
+  const rest = matchingFor(job).filter((t) => !told.has(t.id));
+  alertJob(rest, job, null);
+  return rest.length;
+}
+
+// The customer paid to boost the job: every matching tradie who hasn't quoted hears again.
+function jobBoosted(jobId) {
+  const job = q.job.get(jobId);
+  if (!job || job.status !== 'open') return 0;
+  const quoted = new Set(q.quotedIds.all(job.id).map((r) => r.tradie_id));
+  const list = matchingFor(job).filter((t) => !quoted.has(t.id));
+  alertJob(list, job, 'boosted');
+  return list.length;
+}
+
+function jobInvite(jobId, tradieId) {
+  const job = q.job.get(jobId);
+  const tradie = q.user.get(tradieId);
+  if (job && tradie) send(tradie, 'job_invite', E.newJob(tradie, job, 'invite'));
+}
+
 function licenceAdded(tradieId, kind) {
   const tradie = q.user.get(tradieId);
   const profile = q.profile.get(tradieId);
@@ -232,7 +283,7 @@ module.exports = {
   ...Object.fromEntries(
     Object.entries({
       jobPosted, quoteReceived, jobClosed, reviewReceived, reviewConfirm, reviewToCheck, outsideReviewApproved, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded, newMessage,
-      tradieReviewed, tradieSubmitted, licenceAdded, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert,
+      tradieReviewed, tradieSubmitted, licenceAdded, jobOpened, jobBoosted, jobInvite, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert,
     }).map(([k, fn]) => [k, safe(fn)]),
   ),
   admins,

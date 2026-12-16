@@ -41,6 +41,14 @@
 
 <%- include('../partials/jobs-bar', { action: profile && profile.status === 'approved' ? '/dashboard/jobs' : '/jobs', placeholder: 'Search jobs, e.g. fence, Joondalup, gate', value: '' }) %>
 
+<% if (profile && profile.status === 'approved' && proMonthlyCents > 0 && can('money')) { %>
+  <% if (isProMember) { %>
+    <div class="pro-nudge is-on"><span><span class="pro-mark">Pro</span> Bigger jobs come to you first, and customers see you first.</span><a class="small" href="/dashboard/pro">Your Pro membership</a></div>
+  <% } else { %>
+    <div class="pro-nudge"><span><strong>Get the bigger jobs first.</strong> Pro members see jobs over $2,000 before anyone else and are shown first to customers. <%= money(proMonthlyCents) %>/month.</span><a class="btn accent small" href="/dashboard/pro">See Pro</a></div>
+  <% } %>
+<% } %>
+
 <div class="chart-row">
   <section class="card">
     <div class="card-head"><h2>Profile views, last 30 days</h2><% if (profile && profile.status === 'approved') { %><a href="/tradies/<%= account.ownerId %>">Your profile</a><% } %></div>

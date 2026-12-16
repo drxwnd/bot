@@ -7,6 +7,7 @@ const payments = require('../payments');
 const uploads = require('../uploads');
 const notify = require('../notify');
 const licences = require('../licences');
+const pro = require('../pro');
 const guard = require('../reviewguard');
 const { perthDate, parseDollars, money, hasContactDetails, oneLine, quoteVersion } = require('../helpers');
 const { limit } = require('../ratelimit');
@@ -79,12 +80,28 @@ const q = {
       AND (',' || sectors || ',') LIKE ('%,' || @sector || ',%')`),
   quotesForJob: db.prepare(`
     SELECT q.*, u.name AS tradie_name, u.email AS tradie_email, u.phone AS tradie_phone, u.email_verified_at AS tradie_verified,
-      p.business_name, p.licence_no, p.years_trading, p.insurer,
+      p.business_name, p.licence_no, p.years_trading, p.insurer, p.pro_until,
       (SELECT ROUND(AVG(rating), 1) FROM public_ratings WHERE tradie_id = q.tradie_id) AS rating,
       (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = q.tradie_id) AS review_count
     FROM quotes q JOIN users u ON u.id = q.tradie_id JOIN tradie_profiles p ON p.user_id = q.tradie_id
     WHERE q.job_id = ? AND q.status != 'withdrawn' ORDER BY q.amount_cents ASC`),
   quote: db.prepare('SELECT * FROM quotes WHERE id = ?'),
+  // Tradies to suggest to the customer for their job: Pro members first (labelled), then the best rated.
+  recommended: db.prepare(`
+    SELECT u.id, p.business_name, p.years_trading, p.pro_until, p.insurance_expiry, p.status,
+      (SELECT ROUND(AVG(rating), 1) FROM public_ratings WHERE tradie_id = u.id) AS rating,
+      (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = u.id) AS review_count,
+      (SELECT invited FROM job_alerts WHERE job_id = @job AND tradie_id = u.id) AS invited
+    FROM tradie_profiles p JOIN users u ON u.id = p.user_id
+    WHERE p.status = 'approved' AND u.id != @customer
+      AND (',' || p.trades || ',') LIKE ('%,' || @trade || ',%')
+      AND (',' || p.regions || ',') LIKE ('%,' || @region || ',%')
+      AND (',' || p.sectors || ',') LIKE ('%,' || @sector || ',%')
+      AND u.id NOT IN (SELECT tradie_id FROM quotes WHERE job_id = @job AND status != 'withdrawn')
+    ORDER BY ${pro.proSql('p')} DESC, review_count DESC, rating DESC, p.approved_at ASC LIMIT 12`),
+  invite: db.prepare(`
+    INSERT INTO job_alerts (job_id, tradie_id, invited) VALUES (?, ?, 1)
+    ON CONFLICT (job_id, tradie_id) DO UPDATE SET invited = 1 WHERE invited = 0`),
   customerVerified: db.prepare('SELECT 1 FROM users WHERE id = ? AND email_verified_at IS NOT NULL'),
   myQuote: db.prepare('SELECT * FROM quotes WHERE job_id = ? AND tradie_id = ?'),
   insertQuote: db.prepare(`
@@ -153,8 +170,9 @@ router.get('/jobs', (req, res) => {
     .prepare(`
       SELECT j.id, j.sector, j.title, j.trade, j.suburb, j.region, j.budget, j.timing, j.quick, j.description, j.created_at,
         (SELECT COUNT(*) FROM quotes WHERE job_id = j.id AND status != 'withdrawn') AS quote_count,
-        (SELECT COUNT(*) FROM job_photos WHERE job_id = j.id) AS photo_count
-      FROM jobs j WHERE ${where.join(' AND ')} ORDER BY j.created_at DESC LIMIT 100`)
+        (SELECT COUNT(*) FROM job_photos WHERE job_id = j.id) AS photo_count,
+        COALESCE(j.boosted_until > datetime('now'), 0) AS boosted, j.early_until
+      FROM jobs j WHERE ${where.join(' AND ')} ORDER BY boosted DESC, j.created_at DESC LIMIT 100`)
     .all(params);
 
   // Filtered views are near-duplicates of the main board, so keep them out of the index.
@@ -363,7 +381,23 @@ router.get('/jobs/:id', loadJob, (req, res) => {
     { name: C.tradeName[job.trade], path: `/trades/${job.trade}` },
     { name: `#${String(job.id).padStart(4, '0')}`, path: `/jobs/${job.id}` },
   ];
+  // For the customer's open job: tradies to invite, and boosting.
+  const recommended = isOwner && job.status === 'open' ? recommendedFor(job).slice(0, 3) : [];
   res.render('pages/job', {
+    recommended,
+    canInvite: Boolean(isOwner && allowed(req, 'accept')),
+    boost: {
+      on: pro.boostOn(),
+      active: pro.isBoosted(job),
+      price: config.boostCents,
+      days: config.boostDays,
+      canPay: Boolean(isOwner && allowed(req, 'pay') && config.canPay(req.user)),
+    },
+    isPro: pro.isPro,
+    proOn: pro.proOn(),
+    firstLook: isTradie ? pro.firstLookMinutes(job, req.account.ownerId) : 0,
+    firstLookText: isTradie ? pro.waitText(pro.firstLookMinutes(job, req.account.ownerId)) : '',
+    justBoosted: req.query.boosted === '1',
     licenceOk: req.user && req.user.role === 'tradie' && req.account ? licences.canWork(req.account.ownerId, job.trade) : false,
     // Keep the suburb in the page title (it's what people search for) and shorten the job title instead.
     title: (() => {
@@ -406,6 +440,60 @@ router.get('/jobs/:id', loadJob, (req, res) => {
   });
 });
 
+// ---- Boost and invites ----
+
+function recommendedFor(job) {
+  const trade = job.trade === 'other' ? 'handyman' : job.trade;
+  return q.recommended.all({ job: job.id, customer: job.customer_id, trade, region: job.region, sector: job.sector })
+    .filter((t) => cleared(t) && licences.canWork(t.id, trade));
+}
+
+// Back from Stripe after paying for Pro or a boost.
+router.get('/pay/done', requireLogin, async (req, res, next) => {
+  try {
+    const id = String(req.query.session_id || '');
+    if (!payments.stripe || !/^cs_[A-Za-z0-9_]+$/.test(id)) return res.redirect('/dashboard');
+    const session = await payments.stripe.checkout.sessions.retrieve(id);
+    const purchase = pro.purchase(Number(session.metadata?.purchase_id));
+    if (!purchase || purchase.user_id !== req.account.ownerId) return res.redirect('/dashboard');
+    await pro.confirmSession(session);
+    res.redirect(pro.doneUrl(purchase));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/jobs/:id/boost', requireLogin, loadJob, ownsJob, requireJobAction('pay', MANAGER_ONLY), async (req, res, next) => {
+  const job = req.job;
+  if (!pro.boostOn() || job.status !== 'open') return res.redirect(`/jobs/${job.id}`);
+  if (pro.isBoosted(job)) {
+    flash(req, 'info', 'This job is already boosted.');
+    return res.redirect(`/jobs/${job.id}`);
+  }
+  if (!config.canPay(req.user)) {
+    flash(req, 'info', `Card payments switch on shortly. Questions? Email ${config.supportEmail}.`);
+    return res.redirect(`/jobs/${job.id}`);
+  }
+  try {
+    const url = await pro.startBoost({ id: req.account.ownerId, email: req.user.email }, job);
+    res.redirect(303, url);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/jobs/:id/invite/:tradie', requireLogin, loadJob, ownsJob, requireJobAction('accept', MANAGER_ONLY), limit('invite', 30, 24 * 60 * 60 * 1000), (req, res) => {
+  const job = req.job;
+  const tradie = job.status === 'open' && recommendedFor(job).find((t) => t.id === Number(req.params.tradie));
+  if (!tradie) {
+    flash(req, 'error', "That tradie can't be invited to this job.");
+    return res.redirect(`/jobs/${job.id}`);
+  }
+  if (q.invite.run(job.id, tradie.id).changes) notify.jobInvite(job.id, tradie.id);
+  flash(req, 'success', `We've asked ${tradie.business_name} to quote. They'll get an email now.`);
+  res.redirect(`/jobs/${job.id}#recommended`);
+});
+
 router.post('/jobs/:id/cancel', requireLogin, loadJob, ownsJob, requireJobAction('accept', MANAGER_ONLY), (req, res) => {
   const payment = payments.paymentForJob(req.job.id);
   if (payment && payment.status !== 'pending') {
@@ -443,6 +531,8 @@ router.post('/jobs/:id/quotes', requireRole('tradie'), requireCan('quote'), requ
     flash(req, 'error', "You can't quote on your own job.");
   } else if (job.trade !== 'other' && !profile.trades.split(',').includes(job.trade)) {
     flash(req, 'error', `This is a ${C.tradeName[job.trade].toLowerCase()} job. Add that trade to your business details (we'll check it) to quote on it.`);
+  } else if (pro.firstLookMinutes(job, req.account.ownerId)) {
+    flash(req, 'error', `Pro members get the first look at this job. It opens to you in ${pro.waitText(pro.firstLookMinutes(job, req.account.ownerId))}.`);
   } else if (!licences.canWork(req.account.ownerId, job.trade)) {
     flash(req, 'error', `${C.tradeName[job.trade]} work needs a licence by law. Add your ${C.licenceName[C.TRADE_LICENCES[job.trade][0]].toLowerCase()} on your Licences page, and you can quote once we've checked it.`);
   } else if (!profile.insurance_expiry || profile.insurance_expiry < today) {

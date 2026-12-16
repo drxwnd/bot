@@ -174,5 +174,5 @@ module.exports = {
   STATUS_LABEL,
   quoteVersion,
   tradeNames,
-  locals: { tradeNames, quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, ago, shortDate, perthDate, formatAbn, STATUS_LABEL, ...C },
+  locals: { tradeNames, quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, proMonthlyCents: config.proMonthlyCents, boostCents: config.boostCents, ago, shortDate, perthDate, formatAbn, STATUS_LABEL, ...C },
 };

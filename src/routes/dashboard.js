@@ -9,6 +9,8 @@ const { startBusinessView } = require('./start');
 const uploads = require('../uploads');
 const { can } = require('../permissions');
 const licences = require('../licences');
+const pro = require('../pro');
+const config = require('../config');
 const { hit } = require('../ratelimit');
 
 const router = express.Router();
@@ -132,6 +134,55 @@ router.post('/dashboard/profile/logo/delete', requireRole('tradie'), requireCan(
     photoQ.setLogo.run(null, req.account.ownerId);
   }
   res.redirect('/dashboard/profile/photos');
+});
+
+// ---- Tradebench Pro: the monthly membership ----
+
+router.get('/dashboard/pro', requireRole('tradie'), requireCan('money'), (req, res, next) => {
+  if (!pro.proOn()) return next();
+  const profile = req.user.profile;
+  res.render('pages/pro', {
+    title: 'Tradebench Pro',
+    dashNav: 'pro',
+    profile,
+    active: pro.isPro(profile),
+    price: config.proMonthlyCents,
+    hours: config.earlyAccessHours,
+    approved: Boolean(profile && profile.status === 'approved'),
+    canPay: config.canPay(req.user),
+    joined: req.query.joined === '1',
+  });
+});
+
+router.post('/dashboard/pro', requireRole('tradie'), requireCan('money'), async (req, res, next) => {
+  const profile = req.user.profile;
+  if (!pro.proOn() || pro.isPro(profile)) return res.redirect('/dashboard/pro');
+  if (!profile || profile.status !== 'approved') {
+    flash(req, 'info', "You can join Pro once we've checked your business details.");
+    return res.redirect('/dashboard/pro');
+  }
+  if (!config.canPay(req.user)) {
+    flash(req, 'info', `Card payments switch on shortly. Questions? Email ${config.supportEmail}.`);
+    return res.redirect('/dashboard/pro');
+  }
+  try {
+    res.redirect(303, await pro.startPro({ id: req.account.ownerId, email: req.user.email }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/dashboard/pro/:action', requireRole('tradie'), requireCan('money'), async (req, res, next) => {
+  const cancel = { cancel: true, resume: false }[req.params.action];
+  if (cancel === undefined) return next();
+  try {
+    if (await pro.setCancel(req.account.ownerId, cancel)) {
+      flash(req, 'success', cancel ? "Pro won't renew. You keep it until the end of the month you've paid for." : "Pro will keep renewing. Welcome back.");
+    }
+    res.redirect('/dashboard/pro');
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ---- Licences: for the trades that need one, added any time after sign-up ----

@@ -27,6 +27,12 @@
     <div class="kpi"><span>Live tradies</span><b><%= health.tradies_live %></b><small><%= health.tradies_payouts %> with payouts on</small></div>
     <div class="kpi"><span>Jobs in 30 days</span><b><%= health.jobs_30d %></b><small><%= health.quotes_per_job ?? 0 %> quotes per job (aim for 3+)</small></div>
   </div>
+  <div class="kpis">
+    <div class="kpi"><span>Pro members</span><b><%= extras.pro_members %></b><small><%= extras.pro_renewing %> renewing</small></div>
+    <div class="kpi"><span>Pro income a month</span><b><%= money(extras.pro_renewing * extras.proPrice) %></b><small>at <%= money(extras.proPrice) %> each</small></div>
+    <div class="kpi"><span>Boosts in 30 days</span><b><%= extras.boosts_30d %></b><small><%= money(extras.boost_cents_30d) %></small></div>
+    <div class="kpi"><span>Pro and boosts, all time</span><b><%= money(extras.extras_total) %></b><small>first payments; renewals are in Stripe</small></div>
+  </div>
 
   <%- include('../partials/jobs-bar', { action: '/admin/jobs', placeholder: 'Search jobs by title, suburb, customer or number', value: '' }) %>
 
@@ -242,6 +248,10 @@
     <div class="kpi"><span>Currently held</span><b><%= money(totals.held) %></b></div>
     <div class="kpi"><span>Job value paid out</span><b><%= money(totals.volume) %></b></div>
     <div class="kpi"><span>Card disputes</span><b><%= adminCounts.disputes %></b></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span>Pro members</span><b><%= extras.pro_members %></b><small><%= money(extras.pro_renewing * extras.proPrice) %> a month</small></div>
+    <div class="kpi"><span>Boosts in 30 days</span><b><%= extras.boosts_30d %></b><small><%= money(extras.boost_cents_30d) %></small></div>
   </div>
   <div class="chart-row">
     <section class="card">

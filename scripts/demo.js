@@ -115,6 +115,9 @@ tradie('chris@demo.local', 'Chris Adams', '0410 123 123', {
   bio: 'Decking, pergolas and doors in the South West.', status: 'pending', payouts: 0, acct: null,
 });
 
+// One Pro member, to show the Pro label and ordering.
+db.prepare("UPDATE tradie_profiles SET pro_until = datetime('now', '+30 days'), pro_sub_id = 'sub_simulated' WHERE business_name = 'Coastline Electrical'").run();
+
 // ---- Jobs ----
 const insertJob = db.prepare(`
   INSERT INTO jobs (customer_id, sector, title, trade, suburb, postcode, address, region, description, requirements, budget, timing, status, quick, created_at)

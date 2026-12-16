@@ -74,11 +74,20 @@ const jobNo = (job) => `#${String(job.id).padStart(4, '0')}`;
 const place = (job) => `${job.suburb} ${job.postcode}`;
 
 const T = {
-  newJob: (tradie, job) =>
+  // `kind`: 'first' for a Pro member's first look at a bigger job, 'boosted' when the customer paid
+  // to boost it, 'invite' when the customer asked this tradie to quote.
+  newJob: (tradie, job, kind = null) =>
     layout({
-      subject: `New ${C.tradeName[job.trade].toLowerCase()} job in ${job.suburb}: ${job.title}`,
+      subject: {
+        first: `Pro first look: ${C.tradeName[job.trade].toLowerCase()} job in ${job.suburb}: ${job.title}`,
+        boosted: `Wants quotes fast: ${C.tradeName[job.trade].toLowerCase()} job in ${job.suburb}: ${job.title}`,
+        invite: `A customer asked you to quote: ${job.title} in ${job.suburb}`,
+      }[kind] || `New ${C.tradeName[job.trade].toLowerCase()} job in ${job.suburb}: ${job.title}`,
       heading: job.title,
       lines: [
+        ...(kind === 'first' ? [`As a Pro member you're seeing this ${config.earlyAccessHours} hours before other tradies. Quote now to get in first.`] : []),
+        ...(kind === 'boosted' ? ["The customer boosted this job because they want quotes soon. It's at the top of the job board for the next few days."] : []),
+        ...(kind === 'invite' ? ["The customer saw your profile and asked you to quote on their job."] : []),
         { rows: [['Trade', C.tradeName[job.trade]], ['Where', place(job)], ['Budget', C.budgetName[job.budget]], ['When', C.timingName[job.timing]], ['For', C.sectorName[job.sector]]] },
         job.description.length > 400 ? job.description.slice(0, 400) + '…' : job.description,
         'Quoting is free. The first good quotes usually win, so get in early.',

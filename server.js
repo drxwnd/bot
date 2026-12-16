@@ -217,6 +217,7 @@ if (require.main === module) {
   server.requestTimeout = 5 * 60_000;
   require('./src/reminders').start();
   require('./src/backup').start();
+  require('./src/pro').start();
 
   // Deploys send SIGTERM. Finish requests in flight and any emails being sent, then close the database cleanly.
   const shutdown = (signal) => {

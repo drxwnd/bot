@@ -13,6 +13,7 @@ const C = require('../constants');
 const { oneOf } = C;
 const messages = require('../messages');
 const licences = require('../licences');
+const pro = require('../pro');
 const { hasContactDetails, oneLine, lastMonths, lastDays, money } = require('../helpers');
 const { limit } = require('../ratelimit');
 const config = require('../config');
@@ -35,14 +36,15 @@ const q = {
   matchingJobs: db.prepare(`
     SELECT j.id, j.sector, j.title, j.description, j.trade, j.suburb, j.region, j.budget, j.timing, j.created_at,
       (SELECT COUNT(*) FROM quotes WHERE job_id = j.id AND status != 'withdrawn') AS quote_count,
-      (SELECT COUNT(*) FROM job_photos WHERE job_id = j.id) AS photo_count
+      (SELECT COUNT(*) FROM job_photos WHERE job_id = j.id) AS photo_count,
+      COALESCE(j.boosted_until > datetime('now'), 0) AS boosted, j.early_until
     FROM jobs j
     WHERE j.status = 'open' AND j.customer_id != @uid
       AND ((',' || @trades || ',') LIKE ('%,' || j.trade || ',%') OR j.trade = 'other')
       AND (',' || @regions || ',') LIKE ('%,' || j.region || ',%')
       AND (',' || @sectors || ',') LIKE ('%,' || j.sector || ',%')
       AND j.id NOT IN (SELECT job_id FROM quotes WHERE tradie_id = @uid)
-    ORDER BY j.created_at DESC LIMIT @limit`),
+    ORDER BY boosted DESC, j.created_at DESC LIMIT @limit`),
   tradieMoney: db.prepare(`
     SELECT
       COALESCE(SUM(CASE WHEN p.status = 'released' THEN p.amount_cents - p.fee_cents END), 0) AS paid_out,
@@ -237,6 +239,7 @@ router.get('/dashboard', requireLogin, (req, res) => {
     title: 'Dashboard',
     dashNav: 'overview',
     ...ctx,
+    isProMember: pro.isPro(req.user.profile),
     // Finished jobs where the tradie hasn't rated the customer yet.
     toRate: q.toRate.all(req.account.ownerId),
     steps,
@@ -268,6 +271,9 @@ router.get('/dashboard/jobs', requireLogin, (req, res, next) => {
     title: 'Jobs for you',
     dashNav: 'jobs',
     profile,
+    isProMember: pro.isPro(profile),
+    firstLookFor: (j) => pro.firstLookMinutes(j, req.account.ownerId),
+    waitText: pro.waitText,
     query,
     jobs: query ? jobs.filter((j) => matchesSearch(j, query)) : jobs,
   });
