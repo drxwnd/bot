@@ -43,10 +43,10 @@
           <tr class="total"><td>Paid to your bank</td><td><%= money(example.quote - example.fee) %></td></tr>
         </table>
       <% } else { %>
-        <p class="lede">Post a repair or maintenance job once and get fixed prices from local tradies whose ABN, licence and insurance we've checked. Your payment is held until you sign the job off.</p>
+        <p class="lede">Post a repair or maintenance job once and get fixed prices from local tradies whose licence and insurance we've checked. Your payment is held until you sign the job off.</p>
         <ul class="points">
           <li><strong>Free to post.</strong> Quotes are free and you don't have to accept any.</li>
-          <li><strong>Checked tradies.</strong> ABN, licence and public liability insurance checked before they can quote.</li>
+          <li><strong>Checked tradies.</strong> Licence and public liability insurance checked before they can quote. Verified tradies' ABN too.</li>
           <li><strong>Money held until it's done.</strong> The tradie only gets paid when you say the job's finished.</li>
           <li><strong>Built for property teams.</strong> One account for every property, logins for your staff, and every job and invoice in one place.</li>
         </ul>
@@ -60,7 +60,7 @@
         <h2><%= who === 'tradies' ? 'Scan to join. It takes about 10 minutes.' : 'Scan to post your first job.' %></h2>
         <p class="url"><%= shortUrl %></p>
         <% if (who === 'tradies') { %>
-          <p class="need">Have these ready: your ABN, your licence number if your trade needs one, and your public liability insurer and expiry date.</p>
+          <p class="need">Have these ready: your ABN if you have one, your licence number if your trade needs one, and your public liability insurer and expiry date.</p>
         <% } else { %>
           <p class="need">Takes two minutes. Only the suburb is shown publicly, and only the tradie you choose gets your details.</p>
         <% } %>

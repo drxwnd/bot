@@ -31,8 +31,8 @@
         </div>
       <% } %>
       <div class="field">
-        <label for="abn">ABN</label>
-        <input id="abn" name="abn" type="text" inputmode="numeric" required value="<%= values.abn || '' %>" placeholder="11 digits">
+        <label for="abn">ABN <span class="hint" style="display:inline">(optional, for the Verified badge)</span></label>
+        <input id="abn" name="abn" type="text" inputmode="numeric" value="<%= values.abn || '' %>" placeholder="11 digits">
       </div>
       <% const licensed = (intent.trades || []).filter(t => TRADE_LICENCES[t]); %>
       <% if (licensed.length) { const kind = TRADE_LICENCES[licensed[0]][0]; %>

@@ -58,6 +58,10 @@ function shortDate(s) {
   });
 }
 
+// The Verified badge: email confirmed, approved, and an ABN we've checked. Takes a profile row
+// (with abn, abn_checked and status) and the user's email_verified_at.
+const abnVerified = (p, emailVerifiedAt) => Boolean(p && emailVerifiedAt && p.status === 'approved' && p.abn && p.abn_checked === p.abn);
+
 function formatAbn(abn) {
   const d = String(abn || '').replace(/\D/g, '');
   return d.length === 11 ? `${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : abn;
@@ -164,6 +168,7 @@ module.exports = {
   feeLabel,
   ago,
   shortDate,
+  abnVerified,
   perthDate,
   formatAbn,
   validAbn,
@@ -174,5 +179,5 @@ module.exports = {
   STATUS_LABEL,
   quoteVersion,
   tradeNames,
-  locals: { tradeNames, quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, proMonthlyCents: config.proMonthlyCents, boostCents: config.boostCents, ago, shortDate, perthDate, formatAbn, STATUS_LABEL, ...C },
+  locals: { tradeNames, quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, proMonthlyCents: config.proMonthlyCents, boostCents: config.boostCents, ago, shortDate, perthDate, formatAbn, abnVerified, STATUS_LABEL, ...C },
 };

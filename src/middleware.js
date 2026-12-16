@@ -76,6 +76,10 @@ function verifyNudge(req) {
       href: `/dashboard/licences?add=${missing.kinds[0]}#add`,
     };
   }
+  // Approved without an ABN: they can quote, but don't have the Verified badge.
+  if (p.status === 'approved' && !p.abn) {
+    return { key: 'abn', title: 'Get the Verified badge', text: 'Add your ABN and we\'ll check it. Customers see a Verified badge on your profile and quotes.', href: '/dashboard/profile#abn' };
+  }
   return null;
 }
 

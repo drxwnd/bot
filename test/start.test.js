@@ -350,3 +350,55 @@ test('a tradie in a licensed trade can add the licence on the last sign-up step'
   assert.strictEqual(lic.number, 'EC 4455');
   assert.strictEqual(lic.status, 'pending');
 });
+
+test('address suggestions: WA only, typed house number kept, cached, and quiet when the service is down', async () => {
+  const address = require('../src/address');
+  const calls = [];
+  address.clear();
+  address.lookup.fetch = async (url) => {
+    calls.push(url);
+    if (/fail/.test(url)) throw new Error('down');
+    return { ok: true, json: async () => ({ features: [
+      { properties: { type: 'street', street: 'Walter Road West', district: 'Morley', city: 'Perth', state: 'Western Australia', postcode: '6062', countrycode: 'AU' } },
+      { properties: { type: 'house', housenumber: '7', street: 'Walter Road West', district: 'Morley', state: 'Western Australia', postcode: '6062', countrycode: 'AU' } },
+      { properties: { type: 'street', street: 'Walter Road', city: 'Adelaide', state: 'South Australia', postcode: '5000', countrycode: 'AU' } },
+      { properties: { type: 'house', name: 'Newman Mine Camp', city: 'Newman', state: 'Western Australia', postcode: '6753', countrycode: 'AU' } },
+    ] }) };
+  };
+  try {
+    let res = await fetch(`${base}/api/address?q=${encodeURIComponent('12 walter rd morley')}`);
+    let data = await res.json();
+    assert.deepStrictEqual(data.suggestions, ['12 Walter Road West, Morley WA 6062', '7 Walter Road West, Morley WA 6062', 'Newman Mine Camp, Newman WA 6753']);
+    assert.match(calls[0], /photon\.komoot\.io/);
+    // Asked again: from the cache.
+    await fetch(`${base}/api/address?q=${encodeURIComponent('12 walter rd morley')}`);
+    assert.strictEqual(calls.length, 1);
+    // Too short to look up, and a broken service gives no suggestions rather than an error.
+    data = await (await fetch(`${base}/api/address?q=ab`)).json();
+    assert.deepStrictEqual(data.suggestions, []);
+    res = await fetch(`${base}/api/address?q=please+fail`);
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual((await res.json()).suggestions, []);
+    assert.strictEqual(address.typedNumber('Unit 3/45 Smith St'), '3/45');
+  } finally {
+    address.lookup.fetch = (...a) => fetch(...a);
+    address.clear();
+  }
+});
+
+test('a job can be posted without details', async () => {
+  const bcrypt = require('bcryptjs');
+  db.prepare("INSERT INTO users (email, password_hash, name, phone, role, email_verified_at) VALUES ('nodetails@test.local', ?, 'Noel', '0400 999 111', 'customer', datetime('now'))").run(bcrypt.hashSync('longpassword', 4));
+  const b = browser();
+  await b.get('/login');
+  await b.post('/login', { email: 'nodetails@test.local', password: 'longpassword' });
+  let res = await b.get('/jobs/new');
+  assert.match(res.text, /Details <span class="hint" style="display:inline">\(optional\)/);
+  assert.doesNotMatch(res.text, /<textarea id="description"[^>]*required/);
+  res = await b.post('/jobs', { sector: 'housing', title: 'Leaking kitchen sink', trade: 'plumbing', description: '', address: '12 Walter Rd West, Morley WA 6062', budget: 'under-500', timing: 'flexible' });
+  assert.strictEqual(res.status, 302, res.text.match(/notice error[^>]*>([^<]*)/)?.[1]);
+  const job = db.prepare("SELECT * FROM jobs WHERE title = 'Leaking kitchen sink'").get();
+  assert.strictEqual(job.description, '');
+  res = await b.get(`/jobs/${job.id}`);
+  assert.match(res.text, /No extra details yet/);
+});

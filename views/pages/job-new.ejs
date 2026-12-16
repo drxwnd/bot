@@ -47,17 +47,18 @@
 
       <div class="field">
         <label for="trade">Type of work</label>
-        <select id="trade" name="trade" required>
+        <select id="trade" name="trade" required data-trade-guess>
           <option value="">Choose one</option>
           <% TRADES.forEach(t => { %><option value="<%= t.slug %>" <%= values.trade === t.slug ? 'selected' : '' %>><%= t.name %></option><% }) %>
         </select>
+        <p class="trade-guess" id="trade-guess" aria-live="polite" hidden></p>
       </div>
 
       <div class="field">
-        <label for="description">Details
-          <span class="hint">Sizes, materials, access, anything that's already been tried. Don't put your phone number or address here. Everyone can see this.</span>
+        <label for="description">Details <span class="hint" style="display:inline">(optional)</span>
+          <span class="hint">A line or two helps tradies price it: sizes, materials, how to get to it. Everyone can see this, so leave out your phone number and address.</span>
         </label>
-        <textarea id="description" name="description" maxlength="5000" required placeholder="<%= qj ? 'e.g. ' + qj.example : `e.g. Bathroom about 2.4m x 1.8m. Grout in the shower is cracking and there's a damp patch on the wall behind it. Four floor tiles near the vanity are cracked. I have a few spare tiles from when it was laid.` %>"><%= values.description || '' %></textarea>
+        <textarea id="description" name="description" maxlength="5000" placeholder="<%= qj ? 'e.g. ' + qj.example : `e.g. Bathroom about 2.4m x 1.8m. Grout in the shower is cracking and there's a damp patch on the wall behind it. Four floor tiles near the vanity are cracked. I have a few spare tiles from when it was laid.` %>"><%= values.description || '' %></textarea>
       </div>
 
       <% SECTORS.filter(s => s.extraLabel).forEach(s => { %>
@@ -81,7 +82,11 @@
         <label for="address">Job address
           <span class="hint">Street address and suburb, or for a mine site, the site name and nearest town. Only the suburb or town is shown publicly. The full address goes to the tradie you accept.</span>
         </label>
-        <input id="address" name="address" type="text" autocomplete="street-address" required maxlength="200" value="<%= values.address || '' %>" placeholder="e.g. 12 Smith St, Morley WA 6062" data-locate>
+        <div class="addr-wrap">
+          <input id="address" name="address" type="text" autocomplete="street-address" required maxlength="200" value="<%= values.address || '' %>" placeholder="Start typing, e.g. 12 Smith St, Morley" data-locate data-suggest
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="address-list">
+          <ul class="addr-list" id="address-list" role="listbox" aria-label="Address suggestions" hidden></ul>
+        </div>
         <p class="locate-preview" id="locate-preview" aria-live="polite"><% if (values.suburb) { %>Shown publicly as <strong><%= values.suburb %></strong><% } %></p>
       </div>
 

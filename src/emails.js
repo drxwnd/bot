@@ -89,7 +89,7 @@ const T = {
         ...(kind === 'boosted' ? ["The customer boosted this job because they want quotes soon. It's at the top of the job board for the next few days."] : []),
         ...(kind === 'invite' ? ["The customer saw your profile and asked you to quote on their job."] : []),
         { rows: [['Trade', C.tradeName[job.trade]], ['Where', place(job)], ['Budget', C.budgetName[job.budget]], ['When', C.timingName[job.timing]], ['For', C.sectorName[job.sector]]] },
-        job.description.length > 400 ? job.description.slice(0, 400) + '…' : job.description,
+        ...(job.description ? [job.description.length > 400 ? job.description.slice(0, 400) + '…' : job.description] : []),
         'Quoting is free. The first good quotes usually win, so get in early.',
       ],
       button: { label: 'See the job and quote', href: url(`/jobs/${job.id}`) },
@@ -255,12 +255,12 @@ const T = {
       button: { label: 'Post another job', href: url('/jobs/new') },
     }),
 
-  tradieApproved: (tradie, business) =>
+  tradieApproved: (tradie, business, profile = null) =>
     layout({
       subject: `${business} is approved. Start quoting.`,
       heading: "You're approved",
       lines: [
-        `We've checked your ABN and insurance, and ${business} can now quote on jobs. We'll email you when a job comes up that matches your trades and areas.`,
+        `We've checked your ${profile && profile.abn ? 'ABN and insurance' : 'insurance'}, and ${business} can now quote on jobs. We'll email you when a job comes up that matches your trades and areas.`,
         "One more step so you get paid without delay: connect your bank through Stripe. It takes about 5 minutes.",
       ],
       button: { label: 'Set up payouts', href: url('/dashboard/payouts') },
@@ -282,7 +282,7 @@ const T = {
       subject: `New tradie to check: ${profile.business_name}`,
       heading: `${profile.business_name} wants to join`,
       lines: [
-        { rows: [['Name', tradie.name], ['Email', tradie.email], ['ABN', formatAbn(profile.abn)], ['Trades', profile.trades.split(',').map((t) => C.tradeName[t]).join(', ')], ['Licence', profile.licence_no || 'None given'], ['Insurer', `${profile.insurer || '?'} (expires ${profile.insurance_expiry || '?'})`]] },
+        { rows: [['Name', tradie.name], ['Email', tradie.email], ['ABN', profile.abn ? formatAbn(profile.abn) : 'None given (no Verified badge)'], ['Trades', profile.trades.split(',').map((t) => C.tradeName[t]).join(', ')], ['Licence', profile.licence_no || 'None given'], ['Insurer', `${profile.insurer || '?'} (expires ${profile.insurance_expiry || '?'})`]] },
         'Check the ABN on abr.business.gov.au and the licence with Building and Energy WA before approving.',
       ],
       button: { label: 'Review in admin', href: url('/admin/tradies') },
@@ -360,7 +360,7 @@ const T = {
       subject: 'Finish your business details to start quoting',
       heading: "You're one step from quoting",
       lines: [
-        "You've made an account but we don't have your business details yet. Add your ABN, trades, areas and insurance, and we'll check you over, usually within a business day.",
+        "You've made an account but we don't have your business details yet. Add your trades, areas and insurance (and ABN if you have one), and we'll check you over, usually within a business day.",
       ],
       button: { label: 'Add your details', href: url('/dashboard/profile') },
       unsubscribe: tradie.id,

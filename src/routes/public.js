@@ -185,7 +185,7 @@ router.get('/tradies/:id', async (req, res, next) => {
     proMember: require('../pro').isPro(tradie.id),
     photos,
     title: `${tradie.business_name}: ${trades[0]}${trades.length > 1 ? ' and more' : ''}`,
-    description: seo.truncate(`${tradie.business_name}, ${trades.join(', ').toLowerCase()} covering ${areas.slice(0, 3).join(', ')}. ${avg ? `Rated ${avg.toFixed(1)} from ${reviews.length} reviews. ` : ''}ABN and insurance checked.`),
+    description: seo.truncate(`${tradie.business_name}, ${trades.join(', ').toLowerCase()} covering ${areas.slice(0, 3).join(', ')}. ${avg ? `Rated ${avg.toFixed(1)} from ${reviews.length} reviews. ` : ''}${tradie.abn && tradie.abn_checked === tradie.abn ? 'ABN and insurance checked.' : 'Insurance checked.'}`),
     jsonld: [business],
     tradie,
     reviews,

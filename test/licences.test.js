@@ -248,3 +248,38 @@ test('a tradie with no business details gets the reminder; customers never do', 
   const c = await login(makeUser('customer').email);
   assert.ok(!(await c.get('/jobs')).text.includes('class="verify-pop"'));
 });
+
+test('ABN is optional: approved without one, no Verified badge until an ABN is added and checked', async () => {
+  const t = makeUser('tradie', 'Abe');
+  const b = await login(t.email);
+  await b.get('/dashboard/profile');
+  let res = await b.post('/dashboard/profile', { name: 'Abe', phone: '0400 000 000', business_name: 'Abe Tiling', abn: '', sectors: 'housing', trades: 'tiling', regions: 'northern', insurer: 'QBE', insurance_expiry: '2030-01-01' });
+  assert.strictEqual(res.status, 302);
+  let p = one('SELECT * FROM tradie_profiles WHERE user_id = ?', t.id);
+  assert.strictEqual(p.abn, '');
+  assert.strictEqual(p.status, 'pending');
+  // A wrong ABN is still refused.
+  res = await b.post('/dashboard/profile', { name: 'Abe', phone: '0400 000 000', business_name: 'Abe Tiling', abn: '123', sectors: 'housing', trades: 'tiling', regions: 'northern', insurer: 'QBE', insurance_expiry: '2030-01-01' });
+  assert.strictEqual(res.status, 400);
+
+  const a = await login(makeUser('admin').email);
+  await a.get('/admin/tradies');
+  await a.post(`/admin/tradies/${t.id}/approve`);
+  assert.strictEqual(one('SELECT status FROM tradie_profiles WHERE user_id = ?', t.id).status, 'approved');
+  let page = await browser().get(`/tradies/${t.id}`);
+  assert.doesNotMatch(page.text, /class="tag verified"/);
+  page = await b.get('/dashboard');
+  assert.match(page.text, /Get the Verified badge/);
+
+  // Adding an ABN later keeps them quoting; the admin checks it separately.
+  await b.get('/dashboard/profile');
+  await b.post('/dashboard/profile', { name: 'Abe', phone: '0400 000 000', business_name: 'Abe Tiling', abn: '51 824 753 556', sectors: 'housing', trades: 'tiling', regions: 'northern', insurer: 'QBE', insurance_expiry: '2030-01-01' });
+  p = one('SELECT * FROM tradie_profiles WHERE user_id = ?', t.id);
+  assert.strictEqual(p.status, 'approved');
+  assert.strictEqual(p.abn, '51824753556');
+  assert.doesNotMatch((await browser().get(`/tradies/${t.id}`)).text, /class="tag verified"/);
+  page = await a.get('/admin/tradies');
+  assert.match(page.text, new RegExp(`/admin/tradies/${t.id}/abn-checked`));
+  await a.post(`/admin/tradies/${t.id}/abn-checked`);
+  assert.match((await browser().get(`/tradies/${t.id}`)).text, /class="tag verified"/);
+});

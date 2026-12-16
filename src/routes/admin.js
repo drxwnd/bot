@@ -357,6 +357,13 @@ router.post('/licences/:id/:action', (req, res, next) => {
   res.redirect('/admin/tradies');
 });
 
+// An ABN an approved tradie added later, checked on the ABR: they get the Verified badge.
+router.post('/tradies/:id/abn-checked', (req, res) => {
+  const changed = db.prepare("UPDATE tradie_profiles SET abn_checked = abn WHERE user_id = ? AND abn != ''").run(Number(req.params.id)).changes;
+  if (changed) flash(req, 'success', 'ABN marked checked. They now have the Verified badge.');
+  res.redirect('/admin/tradies');
+});
+
 router.post('/tradies/:id/:action', (req, res, next) => {
   if (!['approve', 'reject'].includes(req.params.action)) return next();
   const status = req.params.action === 'approve' ? 'approved' : 'rejected';
@@ -366,6 +373,7 @@ router.post('/tradies/:id/:action', (req, res, next) => {
     flash(req, 'error', "This tradie hasn't confirmed their email yet, so they can't be approved. They can send a new link from their Account page.");
     return res.redirect('/admin/tradies');
   }
+  if (status === 'approved') db.prepare("UPDATE tradie_profiles SET abn_checked = NULLIF(abn, '') WHERE user_id = ?").run(id);
   if (q.setStatus.run(status, status, id).changes) {
     notify.tradieReviewed(id, status);
     // Their public profile appears (approved) or goes away (rejected).

@@ -174,7 +174,7 @@ function refunded(jobId) {
 function tradieReviewed(tradieId, status) {
   const tradie = q.user.get(tradieId);
   const business = businessOf(tradieId);
-  if (status === 'approved') send(tradie, 'tradie_approved', E.tradieApproved(tradie, business));
+  if (status === 'approved') send(tradie, 'tradie_approved', E.tradieApproved(tradie, business, q.profile.get(tradieId)));
   else send(tradie, 'tradie_rejected', E.tradieRejected(tradie, business));
 }
 

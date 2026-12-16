@@ -141,7 +141,7 @@
 
 <% } else if (section === 'tradies') { %>
   <div class="dash-head"><h1>Tradies</h1></div>
-  <p class="muted" style="max-width:720px">Check the ABN on the ABR (click it) and the insurance before approving. Licences are checked one by one: "Look up" opens the register (hover it to see which record type to pick), then mark it Verified or Not valid. A tradie only gets jobs in a licensed trade once that licence is verified. Waiting tradies are at the top.</p>
+  <p class="muted" style="max-width:720px">Check the ABN on the ABR (click it) and the insurance before approving. ABN is optional: a tradie without one can be approved but doesn't get the Verified badge. Licences are checked one by one: "Look up" opens the register (hover it to see which record type to pick), then mark it Verified or Not valid. A tradie only gets jobs in a licensed trade once that licence is verified. Waiting tradies are at the top.</p>
   <div class="table-wrap" style="margin-bottom:48px">
     <table>
       <thead><tr><th>Business</th><th>ABN</th><th>Licence / insurance</th><th>Contact</th><th>Status</th><th></th></tr></thead>
@@ -150,7 +150,16 @@
         <% tradies.forEach(t => { %>
           <tr>
             <td><strong><%= t.business_name %></strong><br><span class="small muted"><%= tradeNames(t).join(', ') %></span></td>
-            <td class="mono"><a href="https://abr.business.gov.au/ABN/View?abn=<%= t.abn %>" target="_blank" rel="noopener"><%= formatAbn(t.abn) %></a></td>
+            <td class="mono">
+              <% if (!t.abn) { %><span class="muted">None given</span><br><span class="small muted">No Verified badge</span>
+              <% } else { %>
+                <a href="https://abr.business.gov.au/ABN/View?abn=<%= t.abn %>" target="_blank" rel="noopener"><%= formatAbn(t.abn) %></a>
+                <% if (t.status === 'approved' && t.abn_checked !== t.abn) { %>
+                  <br><span class="tag pending">to check</span>
+                  <form method="post" action="/admin/tradies/<%= t.user_id %>/abn-checked" data-confirm="You found <%= formatAbn(t.abn) %> on the ABR, it's active, and it matches <%= t.business_name %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn small" style="margin-top:4px">ABN checked</button></form>
+                <% } %>
+              <% } %>
+            </td>
             <td class="small licence-cell">
               <% t.licences.forEach(l => { const reg = REGISTERS[LICENCES.find(x => x.slug === l.kind).register]; %>
                 <div class="licence-line">

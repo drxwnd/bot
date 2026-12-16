@@ -16,6 +16,9 @@ const config = {
 
   stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+  // Address suggestions on the job form: Google Places when this is set, otherwise Photon
+  // (free, OpenStreetMap data, no key). See src/address.js.
+  googlePlacesKey: process.env.GOOGLE_PLACES_KEY || '',
   // Stripe signs "connected account" events (tradies' payout accounts) with a second endpoint's secret.
   stripeConnectWebhookSecret: process.env.STRIPE_CONNECT_WEBHOOK_SECRET || '',
 

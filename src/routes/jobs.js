@@ -8,9 +8,10 @@ const uploads = require('../uploads');
 const notify = require('../notify');
 const licences = require('../licences');
 const pro = require('../pro');
+const address = require('../address');
 const guard = require('../reviewguard');
 const { perthDate, parseDollars, money, hasContactDetails, oneLine, quoteVersion } = require('../helpers');
-const { limit } = require('../ratelimit');
+const { limit, hit, ipKey } = require('../ratelimit');
 const accounts = require('../accounts');
 const indexnow = require('../indexnow');
 const { quickBySlug, quickName } = require('../quickjobs');
@@ -80,7 +81,7 @@ const q = {
       AND (',' || sectors || ',') LIKE ('%,' || @sector || ',%')`),
   quotesForJob: db.prepare(`
     SELECT q.*, u.name AS tradie_name, u.email AS tradie_email, u.phone AS tradie_phone, u.email_verified_at AS tradie_verified,
-      p.business_name, p.licence_no, p.years_trading, p.insurer, p.pro_until,
+      p.business_name, p.licence_no, p.years_trading, p.insurer, p.pro_until, p.abn, p.abn_checked, p.status AS tradie_status,
       (SELECT ROUND(AVG(rating), 1) FROM public_ratings WHERE tradie_id = q.tradie_id) AS rating,
       (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = q.tradie_id) AS review_count
     FROM quotes q JOIN users u ON u.id = q.tradie_id JOIN tradie_profiles p ON p.user_id = q.tradie_id
@@ -258,7 +259,6 @@ router.post(
     else if (values.title.length < 6) error = 'Give the job a short title, e.g. "Regrout shower and replace 4 cracked tiles".';
     else if (!C.tradeName[values.trade]) error = 'Pick the trade that best fits the job.';
     else if (values.sector === 'mining' && !values.requirements) error = 'Add the site requirements so tradies know what they need before quoting.';
-    else if (values.description.length < 30) error = 'Describe the job in a bit more detail so tradies can price it properly.';
     else if (!values.address) error = 'Enter the address of the job. Only the suburb is shown publicly.';
     else if (!C.budgetName[values.budget]) error = 'Pick a rough budget.';
     else if (config.maxQuoteFor(values.sector) && BUDGET_FLOOR[values.budget] >= config.maxQuoteFor(values.sector)) error = capMessage(values.sector);
@@ -318,6 +318,15 @@ router.post(
 
 // Live preview on the job form: shows what will be public before the job is posted, and how many
 // checked tradies will hear about it.
+// Address suggestions as the customer types (src/address.js).
+router.get('/api/address', async (req, res) => {
+  // Each lookup may cost money (Google) or lean on a free service (Photon): 400 an hour per person.
+  if (!hit(`address|${ipKey(req.ip)}`, 400, 60 * 60 * 1000)) return res.status(429).json({ suggestions: [] });
+  const session = /^[A-Za-z0-9-]{8,64}$/.test(req.query.s || '') ? req.query.s : '';
+  res.set('Cache-Control', 'private, max-age=3600');
+  res.json({ suggestions: await address.suggest(req.query.q, session) });
+});
+
 router.get('/api/locate', (req, res) => {
   const place = locate(String(req.query.address || '').slice(0, 200));
   if (place.error) return res.json({ ok: false, message: place.error === 'empty' ? '' : errorMessage(place) });

@@ -120,6 +120,12 @@ addColumn('jobs', 'awarded_at', 'TEXT');
 addColumn('jobs', 'alerted', 'INTEGER');
 // Tradebench Pro and Boost (src/pro.js). pro_until: paid up to (plus a day's grace, see pro.js).
 addColumn('tradie_profiles', 'pro_until', 'TEXT');
+// The ABN we checked on the ABR. ABN is optional; the Verified badge needs a checked one
+// (abn_checked = abn). Tradies approved before ABN was optional had theirs checked on approval.
+if (!db.prepare('PRAGMA table_info(tradie_profiles)').all().some((c) => c.name === 'abn_checked')) {
+  db.exec('ALTER TABLE tradie_profiles ADD COLUMN abn_checked TEXT');
+  db.exec("UPDATE tradie_profiles SET abn_checked = abn WHERE status = 'approved' AND abn != ''");
+}
 addColumn('tradie_profiles', 'pro_sub_id', 'TEXT');
 addColumn('tradie_profiles', 'pro_cancelling', 'INTEGER NOT NULL DEFAULT 0');
 // A boosted job is pinned to the top until then. early_until: bigger jobs go to Pro members first,

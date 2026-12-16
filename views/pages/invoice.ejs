@@ -27,7 +27,7 @@
       </div>
       <div class="inv-from">
         <strong><%= profile.business_name %></strong><br>
-        ABN <%= formatAbn(profile.abn) %><br>
+        <% if (profile.abn) { %>ABN <%= formatAbn(profile.abn) %><br><% } %>
         <%= owner.name %><% if (owner.phone) { %> · <%= owner.phone %><% } %><br>
         <%= owner.email %>
       </div>

@@ -29,8 +29,9 @@
           <input id="business_name" name="business_name" type="text" required value="<%= values.business_name || '' %>">
         </div>
         <div class="field">
-          <label for="abn">ABN</label>
-          <input id="abn" name="abn" type="text" inputmode="numeric" required value="<%= values.abn ? formatAbn(values.abn) : '' %>" placeholder="11 digits">
+          <label for="abn">ABN <span class="hint" style="display:inline">(optional)</span></label>
+          <input id="abn" name="abn" type="text" inputmode="numeric" value="<%= values.abn ? formatAbn(values.abn) : '' %>" placeholder="11 digits">
+          <span class="hint">Add it to get the Verified badge on your profile and quotes.</span>
         </div>
       </div>
 
@@ -115,7 +116,7 @@
       <div class="box">
         <h3>What we check</h3>
         <ul class="small" style="padding-left:18px;margin:0;color:var(--ink-2)">
-          <li style="margin-bottom:6px">Your ABN is active, on the ABN Lookup.</li>
+          <li style="margin-bottom:6px">Your ABN, if you give one, is active on the ABN Lookup. That's what gets you the Verified badge.</li>
           <li style="margin-bottom:6px">Your licence, on the relevant WA register, if your trade needs one.</li>
           <li>Your public liability cover is current.</li>
         </ul>

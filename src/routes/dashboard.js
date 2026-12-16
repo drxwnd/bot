@@ -37,7 +37,8 @@ function needsRecheck(before, values) {
   const oldTrades = before.trades.split(',');
   return (
     before.business_name !== values.business_name ||
-    before.abn !== values.abn ||
+    // Adding an ABN for the first time is checked on its own (see below), without stopping quoting.
+    (before.abn && before.abn !== values.abn) ||
     (before.licence_no || null) !== values.licence_no ||
     (before.insurer || null) !== values.insurer ||
     (values.insurance_expiry !== before.insurance_expiry && (values.insurance_expiry || '') < today) ||
@@ -264,7 +265,7 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
   let error = null;
   if (!values.name) error = 'Enter your name.';
   else if (!values.business_name) error = 'Enter your business or trading name.';
-  else if (!validAbn(values.abn)) error = "That ABN doesn't look right. Check it on abr.business.gov.au.";
+  else if (values.abn && !validAbn(values.abn)) error = "That ABN doesn't look right. Check it on abr.business.gov.au, or leave it blank for now.";
   else if (!values.sectors.length) error = 'Pick the kinds of work you want to see: residential, commercial or both.';
   else if (!values.trades.length) error = 'Pick at least one trade.';
   else if (values.trades.includes('other') && !values.other_trade) error = 'You ticked "Something else". Tell us what your trade is, e.g. pest control or solar.';
@@ -300,6 +301,7 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
   const startKind = C.oneOf(C.licenceName, b.licence_kind);
   if (startKind && licences.cleanNumber(b.licence_number).length >= 3) licences.add(req.account.ownerId, startKind, b.licence_number);
   if (!before || before.status !== 'approved' || recheck) notify.tradieSubmitted(req.account.ownerId);
+  else if (values.abn && values.abn !== before.abn) notify.adminAlert(`${values.business_name} added their ABN (${values.abn}). Check it on the ABR and mark it checked on the Tradies page to give them the Verified badge.`);
 
   flash(
     req,

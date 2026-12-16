@@ -4964,3 +4964,73 @@ aside .row {
 @media (prefers-reduced-motion: reduce) {
   .pro-nudge, .pro-perks li, .boost-box { animation: none; }
 }
+
+/* ---------- Job form: guessed trade and address suggestions ---------- */
+.trade-guess {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+.trade-guess.pop {
+  animation: guess-in 0.35s ease both;
+}
+select.just-filled {
+  animation: field-flash 1.1s ease;
+}
+@keyframes guess-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes field-flash {
+  0% { box-shadow: 0 0 0 0 rgba(200, 70, 27, 0.45); }
+  40% { box-shadow: 0 0 0 4px rgba(200, 70, 27, 0.25); }
+  100% { box-shadow: 0 0 0 0 rgba(200, 70, 27, 0); }
+}
+.addr-wrap {
+  position: relative;
+}
+.addr-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--white);
+  border: 1px solid var(--rule-2);
+  border-radius: 10px;
+  box-shadow: 0 16px 36px -14px rgba(28, 27, 24, 0.35);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.16s ease, transform 0.2s ease;
+}
+.addr-list.open {
+  opacity: 1;
+  transform: none;
+}
+.addr-list li {
+  padding: 9px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  line-height: 1.3;
+  animation: guess-in 0.25s ease both;
+}
+.addr-list li strong {
+  display: block;
+  font-weight: 600;
+}
+.addr-list li span {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.addr-list li:hover,
+.addr-list li[aria-selected='true'] {
+  background: var(--paper-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .trade-guess.pop, select.just-filled, .addr-list li { animation: none; }
+  .addr-list { transition: none; }
+}

@@ -360,3 +360,220 @@ document.querySelectorAll('form[data-signals]').forEach(function (form) {
     setTimeout(function () { pop.hidden = true; }, 400);
   });
 })();
+
+// Job form: guess the type of work from what's typed. It only fills the box while the customer
+// hasn't picked one themselves, and says it did, so they can change it.
+(function () {
+  var select = document.querySelector('[data-trade-guess]');
+  var title = document.getElementById('title');
+  if (!select || !title) return;
+  var details = document.getElementById('description');
+  var note = document.getElementById('trade-guess');
+  // Most specific first: on a tie the earlier trade wins ("leaking roof" is roofing, not plumbing).
+  var WORDS = [
+    ['scaffolding', ['scaffold']],
+    ['aircon', ['air con', 'aircon', 'air-con', 'air condition', 'split system', 'ducted', 'evaporative', 'reverse cycle', 'a/c', 'cooling', 'heat pump']],
+    ['roofing', ['roof', 'gutter', 'downpipe', 'flashing', 'ridge cap', 'whirlybird', 'skylight']],
+    ['locksmith', ['lock', 'locksmith', 'deadbolt', 'rekey', 're-key', 'keys', 'security screen', 'security door', 'cctv', 'alarm system']],
+    ['appliances', ['appliance', 'washing machine', 'washer', 'dryer', 'fridge', 'freezer', 'microwave', 'dishwasher']],
+    ['welding', ['weld', 'fabricat', 'steel', 'handrail', 'balustrade', 'railing', 'metal work', 'metalwork']],
+    ['fitting', ['fitter', 'mechanical', 'conveyor', 'gearbox', 'hydraulic', 'machinery', 'shutdown']],
+    ['electrical', ['electric', 'sparky', 'power point', 'powerpoint', 'gpo', 'switchboard', 'fuse', 'rcd', 'safety switch', 'light', 'downlight', 'ceiling fan', 'exhaust fan', 'wiring', 'rewire', 'smoke alarm', 'smoke detector', 'ev charger', 'solar', 'oven', 'cooktop', 'rangehood', 'tripping', 'no power']],
+    ['plumbing', ['plumb', 'leak', 'tap', 'mixer', 'sink', 'toilet', 'cistern', 'drain', 'blocked', 'blockage', 'pipe', 'hot water', 'basin', 'sewer', 'septic', 'gas fitt', 'gas leak', 'water pressure', 'pool pump', 'bore pump', 'pool']],
+    ['tiling', ['tile', 'tiling', 'tiler', 'grout', 'splashback', 'waterproof']],
+    ['plastering', ['plaster', 'gyprock', 'cornice', 'render', 'hole in the wall', 'hole in wall', 'ceiling crack', 'cracked ceiling', 'sagging ceiling']],
+    ['painting', ['paint', 'repaint', 'stain', 'varnish', 'wallpaper']],
+    ['bricklaying', ['brick', 'block wall', 'limestone wall', 'repoint', 'mortar']],
+    ['concreting', ['concrete', 'slab', 'driveway', 'exposed aggregate', 'footpath', 'kerb']],
+    ['fencing', ['fence', 'fencing', 'gate', 'picket', 'colorbond']],
+    ['landscaping', ['landscap', 'garden', 'lawn', 'turf', 'reticulation', 'retic', 'sprinkler', 'irrigation', 'tree', 'hedge', 'mulch', 'weed', 'paving', 'pavers', 'retaining wall']],
+    ['carpentry', ['carpent', 'door', 'deck', 'timber', 'cabinet', 'cupboard', 'wardrobe', 'skirting', 'architrave', 'pergola', 'stairs', 'joinery', 'shelving']],
+    ['renovation', ['renovat', 'reno', 'extension', 'remodel', 'knock down', 'wall removal', 'remove a wall']],
+    ['handyman', ['handyman', 'odd job', 'flat pack', 'flatpack', 'assemble', 'mount a tv', 'tv mount', 'mount tv', 'curtain', 'blinds', 'hang ', 'small repairs']],
+  ].map(function (row) {
+    return [row[0], row[1].map(function (w) {
+      return new RegExp('(^|[^a-z])' + w.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s*'), 'i');
+    })];
+  });
+
+  function guess() {
+    var t = title.value, d = details ? details.value : '';
+    var best = null, top = 0;
+    WORDS.forEach(function (row) {
+      var score = 0;
+      row[1].forEach(function (re) {
+        if (re.test(t)) score += 3;
+        else if (re.test(d)) score += 1;
+      });
+      if (score > top) { top = score; best = row[0]; }
+    });
+    return best;
+  }
+
+  // A trade already picked (a quick job, or the form coming back with a problem) is the customer's.
+  var picked = Boolean(select.value);
+  var auto = false;
+  var timer;
+
+  function say(slug) {
+    if (!note) return;
+    if (!slug) { note.hidden = true; return; }
+    var name = select.options[select.selectedIndex].text;
+    note.textContent = '';
+    note.appendChild(document.createTextNode('We picked '));
+    var b = document.createElement('strong');
+    b.textContent = name;
+    note.appendChild(b);
+    note.appendChild(document.createTextNode(' from what you typed. Not right? Choose another above.'));
+    note.hidden = false;
+    note.classList.remove('pop');
+    void note.offsetWidth;
+    note.classList.add('pop');
+  }
+
+  function update() {
+    if (picked) return;
+    var slug = guess();
+    if (slug && slug !== select.value) {
+      select.value = slug;
+      auto = true;
+      select.classList.remove('just-filled');
+      void select.offsetWidth;
+      select.classList.add('just-filled');
+      select.dispatchEvent(new Event('change'));
+      say(slug);
+    } else if (!slug && auto) {
+      select.value = '';
+      auto = false;
+      select.dispatchEvent(new Event('change'));
+      say(null);
+    }
+  }
+
+  select.addEventListener('change', function (e) {
+    if (!e.isTrusted) return;
+    picked = Boolean(select.value);
+    auto = false;
+    say(null);
+  });
+  [title, details].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(update, 300);
+    });
+  });
+  if (title.value && !picked) update();
+})();
+
+// Job form: address suggestions as the customer types, from our server (src/address.js).
+// Arrow keys and Enter pick one; Escape or clicking away closes the list.
+(function () {
+  var input = document.querySelector('[data-suggest]');
+  var list = document.getElementById('address-list');
+  if (!input || !list) return;
+  input.setAttribute('autocomplete', 'off');
+  var newSession = function () {
+    return window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+  };
+  var session = newSession();
+  var items = [];
+  var active = -1;
+  var timer;
+  var lastAsked = '';
+  var skipNext = false;
+
+  function close() {
+    list.hidden = true;
+    list.classList.remove('open');
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+    active = -1;
+  }
+
+  function show(suggestions) {
+    items = suggestions;
+    list.textContent = '';
+    if (!items.length || document.activeElement !== input) return close();
+    items.forEach(function (text, i) {
+      var li = document.createElement('li');
+      li.id = 'address-opt-' + i;
+      li.setAttribute('role', 'option');
+      li.style.animationDelay = (i * 0.03) + 's';
+      var comma = text.indexOf(',');
+      var main = document.createElement('strong');
+      main.textContent = comma > 0 ? text.slice(0, comma) : text;
+      li.appendChild(main);
+      if (comma > 0) {
+        var rest = document.createElement('span');
+        rest.textContent = text.slice(comma + 1).trim();
+        li.appendChild(rest);
+      }
+      li.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        pick(i);
+      });
+      list.appendChild(li);
+    });
+    list.hidden = false;
+    void list.offsetWidth;
+    list.classList.add('open');
+    input.setAttribute('aria-expanded', 'true');
+    setActive(-1);
+  }
+
+  function setActive(i) {
+    active = i;
+    Array.prototype.forEach.call(list.children, function (li, n) {
+      li.setAttribute('aria-selected', n === i ? 'true' : 'false');
+    });
+    if (i >= 0) input.setAttribute('aria-activedescendant', 'address-opt-' + i);
+    else input.removeAttribute('aria-activedescendant');
+  }
+
+  function pick(i) {
+    input.value = items[i];
+    close();
+    session = newSession();
+    skipNext = true;
+    // Lets the suburb and area check run on the picked address.
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function ask() {
+    var q = input.value.trim();
+    if (q.length < 4) return close();
+    if (q === lastAsked) return;
+    lastAsked = q;
+    fetch('/api/address?' + new URLSearchParams({ q: q, s: session }).toString())
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (input.value.trim() === q) show(data.suggestions || []);
+      })
+      .catch(function () {});
+  }
+
+  input.addEventListener('input', function () {
+    if (skipNext) { skipNext = false; return; }
+    clearTimeout(timer);
+    timer = setTimeout(ask, 250);
+  });
+  input.addEventListener('keydown', function (e) {
+    if (list.hidden) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((active + 1) % items.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive(active <= 0 ? items.length - 1 : active - 1);
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault();
+      pick(active);
+    } else if (e.key === 'Escape') {
+      close();
+    }
+  });
+  input.addEventListener('blur', function () {
+    setTimeout(close, 120);
+  });
+})();

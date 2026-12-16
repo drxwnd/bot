@@ -8,6 +8,7 @@ $keys = [ordered]@{
   STRIPE_WEBHOOK_SECRET = 'Stripe webhook signing secret, "Your account" endpoint (starts whsec_)'
   STRIPE_CONNECT_WEBHOOK_SECRET = 'Stripe webhook signing secret, "Connected accounts" endpoint (starts whsec_)'
   RESEND_API_KEY        = 'Resend API key (starts re_)'
+  GOOGLE_PLACES_KEY     = 'Google Places API key for address suggestions (optional; starts AIza)'
 }
 
 $lines = @()
