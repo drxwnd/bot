@@ -155,7 +155,7 @@ async function doStartCheckout(job, quote, customer) {
     mode: 'payment',
     // Cards only. Bank debits take days to clear and can fail after the page is finished, which the
     // site (and the "pay by card" wording) doesn't allow for.
-    payment_method_types: ['card'],
+    allowed_payment_method_types: ['card'],
     customer_email: customer.email,
     line_items: [
       {

@@ -81,7 +81,7 @@ async function checkout({ user, kind, jobId = null, amount, lineName, lineDescri
   const metadata = { kind, purchase_id: String(id), user_id: String(user.id), ...(jobId ? { job_id: String(jobId) } : {}) };
   const session = await stripe().checkout.sessions.create({
     mode: recurring ? 'subscription' : 'payment',
-    payment_method_types: ['card'],
+    allowed_payment_method_types: ['card'],
     customer_email: user.email,
     line_items: [{
       quantity: 1,

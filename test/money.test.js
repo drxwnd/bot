@@ -191,7 +191,7 @@ test('U21: a checkout whose payment failed afterwards gets a new card-only check
     s.intents.pi_old = { id: 'pi_old', status: 'requires_payment_method' };
     assert.match(await payments.startCheckout(job, quote, { email: 'c@test.local' }), /^https:\/\/checkout\.test\//);
     assert.strictEqual(s.created.length, 1);
-    assert.deepStrictEqual(s.created[0].payment_method_types, ['card']);
+    assert.deepStrictEqual(s.created[0].allowed_payment_method_types, ['card']);
   } finally {
     payments.useStripe(null);
   }
