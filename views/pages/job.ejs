@@ -134,10 +134,11 @@
           </div>
         <% } %>
         <% quotes.forEach(qt => { %>
-          <div class="quote <%= qt.status %>">
+          <% const qtVerified = abnVerified({ status: qt.tradie_status, abn: qt.abn, abn_checked: qt.abn_checked }, qt.tradie_verified); %>
+          <div class="quote <%= qt.status %><%= qtVerified ? '' : ' is-unverified' %>">
             <div class="quote-head">
               <div>
-                <h3><a href="/tradies/<%= qt.tradie_id %>" style="text-decoration:none"><%= qt.business_name %></a> <% if (abnVerified({ status: qt.tradie_status, abn: qt.abn, abn_checked: qt.abn_checked }, qt.tradie_verified)) { %><span class="tag verified">Verified</span><% } %><% if (isPro(qt)) { %> <span class="pro-mark">Pro</span><% } %></h3>
+                <h3><a href="/tradies/<%= qt.tradie_id %>" style="text-decoration:none"><%= qt.business_name %></a> <% if (qtVerified) { %><span class="tag verified">Verified</span><% } else { %><span class="tag unverified">Not verified</span><% } %><% if (isPro(qt)) { %> <span class="pro-mark">Pro</span><% } %></h3>
                 <div class="small muted">
                   <% if (qt.review_count) { %><span style="color:var(--accent)">★</span> <%= qt.rating %> (<%= qt.review_count %>) &middot; <% } else { %>New on <%= siteName %> &middot; <% } %>
                   <% if (qt.years_trading) { %><%= qt.years_trading %> yrs trading &middot; <% } %>
@@ -152,6 +153,12 @@
               </div>
             </div>
             <div class="quote-body prose"><%= qt.message %></div>
+            <% if (!qtVerified && qt.status === 'pending' && job.status === 'open') { %>
+              <div class="unverified-warn" role="note">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4M12 17v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                <span><strong>This tradie isn't verified.</strong> We've checked their insurance<%= TRADE_LICENCES[job.trade] ? ' and licence' : '' %>, but they haven't given us an ABN to check. Ask for their ABN and look it up at abr.business.gov.au before you accept, or choose a Verified tradie.</span>
+              </div>
+            <% } %>
             <div class="quote-foot">
               <span>
                 <% if (qt.start_date) { %>Can start <%= new Date(qt.start_date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) %> &middot; <% } %>
@@ -161,7 +168,7 @@
               <% if (job.status === 'open' && qt.status === 'pending' && !canAccept) { %>
                 <span class="small">A manager accepts quotes</span>
               <% } else if (job.status === 'open' && qt.status === 'pending') { %>
-                <form method="post" action="/quotes/<%= qt.id %>/accept" data-confirm="Accept this quote for <%= money(qt.amount_cents + qtFee) %><%= qtFee ? ` (${money(qt.amount_cents)} quote + ${money(qtFee)} service fee)` : '' %>? Other quotes will be declined.">
+                <form method="post" action="/quotes/<%= qt.id %>/accept" data-confirm="<%= qtVerified ? '' : 'Warning: this tradie is not verified. We have not checked an ABN for them. ' %>Accept this quote for <%= money(qt.amount_cents + qtFee) %><%= qtFee ? ` (${money(qt.amount_cents)} quote + ${money(qtFee)} service fee)` : '' %>? Other quotes will be declined.">
                   <input type="hidden" name="_csrf" value="<%= csrf %>">
                   <input type="hidden" name="amount_cents" value="<%= qt.amount_cents %>">
                   <input type="hidden" name="quote_version" value="<%= quoteVersion(qt) %>">

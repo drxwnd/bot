@@ -283,3 +283,23 @@ test('ABN is optional: approved without one, no Verified badge until an ABN is a
   await a.post(`/admin/tradies/${t.id}/abn-checked`);
   assert.match((await browser().get(`/tradies/${t.id}`)).text, /class="tag verified"/);
 });
+
+test('customers are warned before accepting a quote from a tradie who is not verified', async () => {
+  const customer = makeUser('customer');
+  const noAbn = makeUser('tradie', 'Nobn');
+  db.prepare(`INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status, insurance_expiry, approved_at)
+    VALUES (?, 'Nobn Tiling', '', 'housing', 'tiling', 'northern', 'approved', '2030-01-01', datetime('now'))`).run(noAbn.id);
+  const checked = makeUser('tradie', 'Abby');
+  db.prepare(`INSERT INTO tradie_profiles (user_id, business_name, abn, abn_checked, sectors, trades, regions, status, insurance_expiry, approved_at)
+    VALUES (?, 'Abby Tiling', '51824753556', '51824753556', 'housing', 'tiling', 'northern', 'approved', '2030-01-01', datetime('now'))`).run(checked.id);
+  const jobId = makeJob(customer.id, 'tiling');
+  for (const t of [noAbn, checked]) db.prepare("INSERT INTO quotes (job_id, tradie_id, amount_cents, message) VALUES (?, ?, 30000, 'Regrout and seal, materials included.')").run(jobId, t.id);
+  const c = await login(customer.email);
+  const page = await c.get(`/jobs/${jobId}`);
+  const card = (name) => { const s = page.text.slice(page.text.indexOf(name)); return s.slice(0, s.indexOf('Accept quote')); };
+  assert.match(card('Nobn Tiling'), /Not verified/);
+  assert.match(card('Nobn Tiling'), /This tradie isn't verified/);
+  assert.match(card('Nobn Tiling'), /data-confirm="Warning: this tradie is not verified/);
+  assert.doesNotMatch(card('Abby Tiling'), /not verified|isn't verified/i);
+  assert.match(card('Abby Tiling'), /class="tag verified">Verified/);
+});

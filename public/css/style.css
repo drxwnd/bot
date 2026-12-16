@@ -5034,3 +5034,33 @@ select.just-filled {
   .trade-guess.pop, select.just-filled, .addr-list li { animation: none; }
   .addr-list { transition: none; }
 }
+
+/* Quotes from tradies without a checked ABN. */
+.tag.unverified {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: transparent;
+}
+.unverified-warn {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  animation: guess-in 0.35s ease both;
+}
+.unverified-warn svg {
+  flex: none;
+  margin-top: 1px;
+}
+.unverified-warn strong {
+  color: var(--warn);
+}
+@media (prefers-reduced-motion: reduce) {
+  .unverified-warn { animation: none; }
+}
