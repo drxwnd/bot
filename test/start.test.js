@@ -330,3 +330,23 @@ test('the old tradie sign-up link goes to get-started instead', async () => {
   const res = await browser().get('/signup?as=tradie');
   assert.strictEqual(res.location, '/start?path=tradie');
 });
+
+test('a tradie in a licensed trade can add the licence on the last sign-up step', async () => {
+  const b = browser();
+  await b.get('/start?path=tradie&trades=electrical&sectors=housing&regions=northern');
+  const answers = { path: 'tradie', trades: 'electrical', sectors: 'housing', regions: 'northern' };
+  let res = await b.post('/start/join', { ...answers, name: 'Ellie Watts', email: 'ellie@test.local', phone: '0400 222 333', password: 'gecko orbit kettle' });
+  assert.strictEqual(res.location, '/start/verify');
+  await b.get('/start/verify');
+  await b.get('/start/verify/skip');
+  res = await b.get('/start/business');
+  assert.match(res.text, /Electrical contractor licence/);
+  assert.match(res.text, /name="licence_kind" value="electrical-contractor"/);
+  res = await b.post('/dashboard/profile', { from: 'start', name: 'Ellie Watts', phone: '0400 222 333', sectors: 'housing', trades: 'electrical', regions: 'northern',
+    business_name: 'Watts Electrical', abn: '51824753556', insurer: 'QBE', insurance_expiry: '2030-01-01', licence_kind: 'electrical-contractor', licence_number: 'ec 4455' });
+  assert.strictEqual(res.location, '/dashboard');
+  const p = db.prepare("SELECT user_id FROM tradie_profiles WHERE business_name = 'Watts Electrical'").get();
+  const lic = db.prepare('SELECT * FROM tradie_licences WHERE user_id = ?').get(p.user_id);
+  assert.strictEqual(lic.number, 'EC 4455');
+  assert.strictEqual(lic.status, 'pending');
+});

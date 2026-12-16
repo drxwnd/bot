@@ -44,7 +44,7 @@ const config = {
   // live site, so a real customer never meets a test checkout. Everyone else is told payments switch
   // on shortly.
   testPayers: String(process.env.TEST_PAYERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
-  // Optional fee added on top for the customer at checkout ("secure payment fee"). 0 turns it off.
+  // Optional fee added on top for the customer at checkout ("Tradebench service fee": our service of holding the money and checking tradies, the same however they pay, so it isn't a card surcharge). 0 turns it off.
   customerFeePercent: Number(process.env.CUSTOMER_FEE_PERCENT || 0),
 
   // Email. Set one of these to send for real. Without one, emails are logged (and kept in the

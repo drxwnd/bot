@@ -49,6 +49,14 @@
     </div>
   </div>
 </footer>
+<% if (typeof verifyNudge !== 'undefined' && verifyNudge) { %>
+  <div class="verify-pop" role="status" aria-live="polite" data-key="<%= verifyNudge.key %>" hidden>
+    <span class="verify-pop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 8v5M12 16.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+    <span class="verify-pop-text"><strong><%= verifyNudge.title %></strong><small><%= verifyNudge.text %></small></span>
+    <a class="btn accent small verify-pop-go" href="<%= verifyNudge.href %>">Verify now</a>
+    <button type="button" class="verify-pop-close" aria-label="Hide this reminder"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  </div>
+<% } %>
 <% if (typeof tour !== 'undefined' && tour) { %><%- include('tour-bar') %><% } %>
 <script src="/js/app.js" defer></script>
 </body>

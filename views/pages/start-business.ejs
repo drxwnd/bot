@@ -34,11 +34,15 @@
         <label for="abn">ABN</label>
         <input id="abn" name="abn" type="text" inputmode="numeric" required value="<%= values.abn || '' %>" placeholder="11 digits">
       </div>
-      <div class="field">
-        <label for="licence_no">Licence number <span class="hint" style="display:inline">(if your trade needs one)</span></label>
-        <input id="licence_no" name="licence_no" type="text" maxlength="50" value="<%= values.licence_no || '' %>">
-        <span class="hint">Needed for electrical, plumbing, gas and building work over $20,000 in WA.</span>
-      </div>
+      <% const licensed = (intent.trades || []).filter(t => TRADE_LICENCES[t]); %>
+      <% if (licensed.length) { const kind = TRADE_LICENCES[licensed[0]][0]; %>
+        <div class="field">
+          <label for="licence_number"><%= licenceName[kind] %> <span class="hint" style="display:inline">(you can add it later)</span></label>
+          <input type="hidden" name="licence_kind" value="<%= kind %>">
+          <input id="licence_number" name="licence_number" type="text" maxlength="30" autocomplete="off" value="<%= values.licence_number || '' %>" placeholder="As it shows on your licence">
+          <span class="hint"><%= tradeName[licensed[0]] %> work needs a licence by law in WA. We check it on the government register, and you'll get <%= tradeName[licensed[0]].toLowerCase() %> jobs once it's verified.<% if (licensed.length > 1) { %> Add licences for your other trades on your Licences page.<% } %></span>
+        </div>
+      <% } %>
       <div class="row">
         <div class="field">
           <label for="insurer">Public liability insurer</label>

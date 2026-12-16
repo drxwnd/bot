@@ -6,8 +6,7 @@
 //      protect against stolen cards: a sign-off before then is recorded, and the payout goes out
 //      automatically when the hold ends (releaseDue, run hourly).
 //   3. If something goes wrong before release, an admin can refund the customer. Only the quote
-//      amount goes back: the secure payment fee (customer_fee_cents) is kept, since the card costs
-//      it covers have already been paid.
+//      amount goes back: the service fee (customer_fee_cents) is kept, since our part of the job was done.
 //
 // Without STRIPE_SECRET_KEY (local development only) payments are simulated so the flow can be tested.
 
@@ -173,7 +172,7 @@ async function doStartCheckout(job, quote, customer) {
             price_data: {
               currency: 'aud',
               unit_amount: payment.customer_fee_cents,
-              product_data: { name: 'Secure payment fee', description: 'Card processing, and holding your money until the job is done' },
+              product_data: { name: 'Tradebench service fee', description: 'Holding your payment until the job is done, checked tradies, and help if something goes wrong' },
             },
           }]
         : []),
@@ -241,7 +240,7 @@ async function confirmCheckoutSession(sessionOrId) {
 }
 
 // A second payment for a job that's already paid. It's our side's doing, so all of it goes back,
-// secure payment fee included.
+// service fee included.
 async function refundDuplicate(payment, pi, session) {
   await stripe.refunds.create(
     { payment_intent: pi.id, amount: session.amount_total },
@@ -270,7 +269,7 @@ async function release(payment, tradieProfile) {
   return exclusive(payment.id, () => doRelease(q.paymentById.get(payment.id), tradieProfile));
 }
 
-// `full` also gives back the secure payment fee, for refunds that are our side's doing.
+// `full` also gives back the service fee, for refunds that are our side's doing.
 async function refund(payment, { full = false } = {}) {
   return exclusive(payment.id, () => doRefund(q.paymentById.get(payment.id), full));
 }
@@ -466,7 +465,7 @@ function disputeClosed(dispute) {
 }
 
 // A refund made straight from the Stripe dashboard instead of our admin page. Refunds here leave
-// the payment fee behind, so Stripe doesn't call the charge "refunded": go by the amount instead.
+// the service fee behind, so Stripe doesn't call the charge "refunded": go by the amount instead.
 function refundedInStripe(charge) {
   const payment = paymentForStripe(charge.id, charge.payment_intent);
   if (!payment || payment.status !== 'held') return;

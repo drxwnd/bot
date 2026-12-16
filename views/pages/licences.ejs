@@ -1,0 +1,71 @@
+<%- include('../partials/dash-start') %>
+<div class="dash-head">
+  <div>
+    <h1>Licences</h1>
+    <p class="muted" style="margin:6px 0 0;max-width:640px">Some trades need a licence by law in WA. Add yours and we'll check it on the government register. Once it's checked, your profile shows it and you get those jobs.</p>
+  </div>
+</div>
+
+<% if (trades.length) { %>
+  <section class="card">
+    <div class="card-head"><h2>Your trades that need a licence</h2></div>
+    <ul class="action-list">
+      <% trades.forEach(t => { %>
+        <li>
+          <span class="dot <%= t.status === 'checked' ? 'ok' : t.status === 'pending' ? 'wait' : 'go' %>" aria-hidden="true"></span>
+          <span><strong><%= t.tradeName %></strong><small>
+            <% if (t.status === 'checked') { %>Verified. You get <%= t.tradeName.toLowerCase() %> jobs.
+            <% } else if (t.status === 'pending') { %>We're checking your <%= t.licenceName.toLowerCase() %>. Usually within one business day.
+            <% } else if (t.status === 'rejected') { %>We couldn't confirm your <%= t.licenceName.toLowerCase() %> on the register. Check the number below.
+            <% } else { %>Needs your <%= t.licenceName.toLowerCase() %>. Until then you won't see <%= t.tradeName.toLowerCase() %> jobs.<% } %>
+          </small></span>
+          <% if (t.status === 'missing' || t.status === 'rejected') { %><a class="btn small accent" href="/dashboard/licences?add=<%= t.kinds[0] %>#add">Add licence</a><% } else { %><span class="tag <%= t.status === 'checked' ? 'approved' : 'pending' %>"><%= t.status === 'checked' ? 'Verified' : 'Checking' %></span><% } %>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+<% } %>
+
+<section class="card">
+  <div class="card-head"><h2>Your licences</h2></div>
+  <% if (!licences.length) { %>
+    <p class="muted small" style="margin:0">None added yet.</p>
+  <% } else { %>
+    <ul class="mini-list">
+      <% licences.forEach(l => { %>
+        <li>
+          <span><strong><%= licenceName[l.kind] %></strong></span>
+          <small class="mono"><%= l.number %><% if (l.status === 'checked') { %> &middot; checked <%= shortDate(l.checked_at) %><% } %><% if (l.status === 'rejected' && l.note) { %> &middot; <%= l.note %><% } %></small>
+          <span class="tag <%= l.status === 'checked' ? 'approved' : l.status === 'rejected' ? 'rejected' : 'pending' %>"><%= l.status === 'checked' ? 'Verified' : l.status === 'rejected' ? 'Not confirmed' : 'Checking' %></span>
+          <% if (l.status !== 'checked') { %>
+            <form method="post" action="/dashboard/licences/<%= l.id %>/delete" class="licence-remove"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link-button small">Remove</button></form>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+
+<section class="card" id="add">
+  <div class="card-head"><h2>Add a licence</h2></div>
+  <% if (typeof error !== 'undefined') { %><div class="notice error"><%= error %></div><% } %>
+  <form method="post" action="/dashboard/licences" class="licence-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="row">
+      <div class="field">
+        <label for="kind">Licence</label>
+        <select id="kind" name="kind" required>
+          <option value="">Pick one</option>
+          <% LICENCES.forEach(l => { %><option value="<%= l.slug %>" <%= values.kind === l.slug ? 'selected' : '' %>><%= l.name %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="number">Licence number</label>
+        <input id="number" name="number" type="text" maxlength="30" required autocomplete="off" value="<%= values.number || '' %>" placeholder="As it shows on your licence">
+      </div>
+    </div>
+    <p class="hint">Enter it exactly as it's printed, including any letters at the start. We look it up on the <a href="https://ols.demirs.wa.gov.au/search" target="_blank" rel="noopener">WA licence register</a> (or the <a href="https://www.lookforthetick.com.au/licence-check/" target="_blank" rel="noopener">ARC register</a> for air con), so the name on it needs to match you or your business.</p>
+    <button class="btn accent">Add licence</button>
+  </form>
+</section>
+<%- include('../partials/dash-end') %>

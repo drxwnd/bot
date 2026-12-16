@@ -54,7 +54,7 @@
           <% if (job.status === 'awarded') { %>
             <% const custFee = customerFeeFor(awardedTradie.amount_cents); %>
             <h3>Pay <%= money(awardedTradie.amount_cents + custFee) %> to lock it in</h3>
-            <% if (custFee) { %><p class="small muted" style="margin-bottom:6px"><%= money(awardedTradie.amount_cents) %> quote plus a <%= money(custFee) %> secure payment fee. If the tradie doesn't turn up, or the job's cancelled before work starts, you get all of it back, fee included.</p><% } %>
+            <% if (custFee) { %><p class="small muted" style="margin-bottom:6px"><%= money(awardedTradie.amount_cents) %> quote plus a <%= money(custFee) %> Tradebench service fee. If the tradie doesn't turn up, or the job's cancelled before work starts, you get all of it back, fee included.</p><% } %>
             <p class="small muted">We hold the money. The tradie can see it's been paid, but they don't receive it until you confirm the job is done.</p>
             <% if (!canPay) { %>
               <div class="notice info" style="margin:0">A manager or the account owner needs to pay for this job.</div>
@@ -138,14 +138,14 @@
                 <div class="small muted">
                   <% if (qt.review_count) { %><span style="color:var(--accent)">★</span> <%= qt.rating %> (<%= qt.review_count %>) &middot; <% } else { %>New on <%= siteName %> &middot; <% } %>
                   <% if (qt.years_trading) { %><%= qt.years_trading %> yrs trading &middot; <% } %>
-                  Insured<% if (qt.licence_no) { %> &middot; Licensed<% } %>
+                  Insured<% if (TRADE_LICENCES[job.trade]) { %> &middot; Licence checked<% } %>
                 </div>
               </div>
-              <%# With the payment fee on, the first price the customer sees is the one they'd pay. %>
+              <%# With the service fee on, the first price the customer sees is the one they'd pay. %>
               <% const qtFee = customerFeeFor(qt.amount_cents); %>
               <div class="quote-amt">
                 <%= money(qt.amount_cents + qtFee) %><% if (qtFee) { %><small>total</small>
-                  <span class="quote-split"><span><%= money(qt.amount_cents) %> quote</span> <span>+ <%= money(qtFee) %> payment fee</span></span><% } %>
+                  <span class="quote-split"><span><%= money(qt.amount_cents) %> quote</span> <span>+ <%= money(qtFee) %> service fee</span></span><% } %>
               </div>
             </div>
             <div class="quote-body prose"><%= qt.message %></div>
@@ -158,7 +158,7 @@
               <% if (job.status === 'open' && qt.status === 'pending' && !canAccept) { %>
                 <span class="small">A manager accepts quotes</span>
               <% } else if (job.status === 'open' && qt.status === 'pending') { %>
-                <form method="post" action="/quotes/<%= qt.id %>/accept" data-confirm="Accept this quote for <%= money(qt.amount_cents + qtFee) %><%= qtFee ? ` (${money(qt.amount_cents)} quote + ${money(qtFee)} payment fee)` : '' %>? Other quotes will be declined.">
+                <form method="post" action="/quotes/<%= qt.id %>/accept" data-confirm="Accept this quote for <%= money(qt.amount_cents + qtFee) %><%= qtFee ? ` (${money(qt.amount_cents)} quote + ${money(qtFee)} service fee)` : '' %>? Other quotes will be declined.">
                   <input type="hidden" name="_csrf" value="<%= csrf %>">
                   <input type="hidden" name="amount_cents" value="<%= qt.amount_cents %>">
                   <input type="hidden" name="quote_version" value="<%= quoteVersion(qt) %>">
@@ -264,8 +264,11 @@
           <% if (user.profile && user.profile.status === 'approved' && job.status === 'open' && can('quote')) { %>
             <p style="margin:0 0 20px"><a class="btn ghost small" href="/messages/<%= job.id %>/<%= account.ownerId %>">Ask the customer a question</a> <span class="small muted">Questions and answers stay on the job.</span></p>
           <% } %>
+          <% const needLicence = user.profile && user.profile.status === 'approved' && TRADE_LICENCES[job.trade] && !licenceOk; %>
           <% if (!user.profile || user.profile.status !== 'approved') { %>
             <div class="notice info">You'll be able to quote once your account has been checked. <a href="/dashboard">See your status</a>.</div>
+          <% } else if (needLicence) { %>
+            <div class="notice info"><%= tradeName[job.trade] %> work needs a licence by law. Add your <%= licenceName[TRADE_LICENCES[job.trade][0]].toLowerCase() %> and you can quote once we've checked it. <a href="/dashboard/licences?add=<%= TRADE_LICENCES[job.trade][0] %>#add">Add your licence</a></div>
           <% } else if (myQuote && myQuote.status !== 'withdrawn') { %>
             <h2 style="font-size:1.4rem">Your quote</h2>
             <div class="quote <%= myQuote.status %>">
@@ -284,7 +287,7 @@
             <% if (myQuote.status === 'pending') { %><p class="small muted">Need to change it? Send a new quote below and it'll replace this one.</p><% } %>
           <% } %>
 
-          <% if (user.profile && user.profile.status === 'approved' && job.status === 'open' && (!myQuote || myQuote.status !== 'declined')) { %>
+          <% if (user.profile && user.profile.status === 'approved' && !needLicence && job.status === 'open' && (!myQuote || myQuote.status !== 'declined')) { %>
             <h2 style="font-size:1.4rem;margin-top:24px"><%= myQuote && myQuote.status === 'pending' ? 'Update your quote' : 'Send a quote' %></h2>
             <form method="post" action="/jobs/<%= job.id %>/quotes" class="box">
               <input type="hidden" name="_csrf" value="<%= csrf %>">

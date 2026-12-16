@@ -116,7 +116,40 @@ const lookup = (list) => dict(Object.fromEntries(list.map((x) => [x.slug, x.name
 // arrays, which are refused too.
 const oneOf = (map, value, fallback = '') => (typeof value === 'string' && Object.hasOwn(map, value) ? value : fallback);
 
+// Licences and registrations WA law needs for some trades. A tradie is only verified for one of these
+// trades (sees its jobs, can quote) once we've checked a licence of a listed kind on the register.
+//   register: where we check it. 'wa' = WA Online Licence Search, 'arc' = ARC licence check.
+//   searchAs: the record type to pick in that search.
+const LICENCES = [
+  { slug: 'electrical-contractor', name: 'Electrical contractor licence', register: 'wa', searchAs: 'Electrical Contractor' },
+  { slug: 'electrical-worker', name: "Electrician's licence", register: 'wa', searchAs: 'Electrical Worker' },
+  { slug: 'plumbing-contractor', name: 'Plumbing contractor licence', register: 'wa', searchAs: 'Plumbing Contractor' },
+  { slug: 'plumber', name: 'Tradesperson plumber licence', register: 'wa', searchAs: 'Tradesperson Plumber' },
+  { slug: 'gasfitting', name: 'Gasfitting permit', register: 'wa', searchAs: 'Gasfitting Permit' },
+  { slug: 'painter', name: 'Painter registration', register: 'wa', searchAs: 'Painting Practitioner or Painting Contractor' },
+  { slug: 'builder', name: 'Builder registration', register: 'wa', searchAs: 'Building Contractor or Building Practitioner' },
+  { slug: 'arc', name: 'ARC refrigerant handling licence', register: 'arc', searchAs: 'ARC licence number' },
+  { slug: 'scaffolding', name: 'High risk work licence (scaffolding)', register: 'wa', searchAs: 'High risk work licence' },
+];
+const licenceName = Object.fromEntries(LICENCES.map((l) => [l.slug, l.name]));
+const REGISTERS = {
+  wa: { name: 'WA Online Licence Search', url: 'https://ols.demirs.wa.gov.au/search' },
+  arc: { name: 'ARC licence check', url: 'https://www.lookforthetick.com.au/licence-check/' },
+};
+// Trades that need one of these licences (any one of the kinds listed) before a tradie gets their jobs.
+const TRADE_LICENCES = {
+  electrical: ['electrical-contractor'],
+  plumbing: ['plumbing-contractor'],
+  aircon: ['arc'],
+  painting: ['painter'],
+  scaffolding: ['scaffolding'],
+};
+
 module.exports = {
+  LICENCES,
+  licenceName,
+  REGISTERS,
+  TRADE_LICENCES,
   TRADES,
   SECTORS,
   SECTOR_GROUPS,

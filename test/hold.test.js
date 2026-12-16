@@ -1,4 +1,4 @@
-// Production money rules: the hold after payment, the quote limits, refunds of the payment fee, and
+// Production money rules: the hold after payment, the quote limits, refunds of the service fee, and
 // keeping customers away from a test checkout until real card payments are switched on.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -88,6 +88,8 @@ function makeTradie(trade = 'electrical') {
   const id = makeUser('tradie');
   db.prepare(`INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status, insurance_expiry, payouts_enabled, stripe_account_id, approved_at)
     VALUES (?, ?, '51824753556', 'housing,hotels', ?, 'northern', 'approved', '2030-01-01', 1, 'acct_x', datetime('now'))`).run(id, `Sparky ${id}`, trade);
+  // Electrical work needs a checked licence to quote.
+  if (trade === 'electrical') db.prepare("INSERT INTO tradie_licences (user_id, kind, number, status, checked_at) VALUES (?, 'electrical-contractor', ?, 'checked', datetime('now'))").run(id, `EC${id}`);
   return id;
 }
 
@@ -180,7 +182,7 @@ test("a sign-off that can't be paid out when the hold ends stays held and tells 
   assert.strictEqual(alerts.length, 1);
 });
 
-test('admin refunds: in full gives the payment fee back, quote only keeps it', async () => {
+test('admin refunds: in full gives the service fee back, quote only keeps it', async () => {
   const customerId = makeUser('customer');
   const tradieId = makeTradie();
   const a = heldJob(customerId, tradieId, 1);

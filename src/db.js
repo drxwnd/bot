@@ -268,7 +268,7 @@ db.exec(`UPDATE users SET session_key = lower(hex(randomblob(16))) WHERE session
 addColumn('users', 'email_alerts', 'INTEGER NOT NULL DEFAULT 1');
 addColumn('payments', 'customer_fee_cents', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('payments', 'disputed', 'INTEGER NOT NULL DEFAULT 0');
-// How much went back to the customer. The secure payment fee isn't refunded.
+// How much went back to the customer. The service fee isn't refunded.
 addColumn('payments', 'refunded_cents', 'INTEGER');
 // A release or refund that was sent to Stripe but not confirmed back ('release' or 'refund'), and when.
 // While one is set, the other action is refused until Stripe has been checked.
@@ -372,6 +372,18 @@ addColumn('reviews', 'moderated_by', 'INTEGER');
 addColumn('tradie_profiles', 'review_code', 'TEXT');
 // A tradie whose trade isn't in our list picks "Something else" and says what it is.
 addColumn('tradie_profiles', 'other_trade', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS tradie_licences (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  kind       TEXT NOT NULL,
+  number     TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'checked', 'rejected')),
+  note       TEXT,
+  checked_at TEXT,
+  checked_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (user_id, kind)
+)`);
 db.exec(`CREATE TABLE IF NOT EXISTS profile_views (
   tradie_id INTEGER NOT NULL REFERENCES users(id),
   day       TEXT NOT NULL,

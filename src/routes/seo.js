@@ -8,6 +8,10 @@ const money = (cents) => '$' + Math.round(cents / 100).toLocaleString('en-AU');
 
 const router = express.Router();
 
+// A trade that needs a licence only lists tradies whose licence we've checked.
+const licences = require('../licences');
+const verifiedOnly = (list, trade) => list.filter((t) => licences.canWork(t.id, trade));
+
 // Paid jobs needed before a trade (or trade and area) page shows a price range.
 const MIN_PRICED_JOBS = 5;
 
@@ -123,7 +127,7 @@ router.get('/trades/:trade', (req, res, next) => {
     prices,
     region: null,
     jobs: q.jobs.all({ trade: trade.slug, region: null }),
-    tradies: q.tradies.all({ trade: trade.slug, region: null }),
+    tradies: verifiedOnly(q.tradies.all({ trade: trade.slug, region: null }), trade.slug),
     breadcrumbs: crumbs,
     jsonld: [
       seo.breadcrumbList(crumbs),
@@ -149,7 +153,7 @@ router.get('/trades/:trade/:region', (req, res, next) => {
   ];
 
   const jobs = q.jobs.all({ trade: trade.slug, region: region.slug });
-  const tradies = q.tradies.all({ trade: trade.slug, region: region.slug });
+  const tradies = verifiedOnly(q.tradies.all({ trade: trade.slug, region: region.slug }), trade.slug);
   const prices = priceGuide(trade.slug, region.slug);
   // Thin pages hurt the whole site in Google, so these only get indexed once there's real content.
   if (!jobs.length && !tradies.length && !prices) res.locals.robots = 'noindex, follow';

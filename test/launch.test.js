@@ -163,8 +163,8 @@ test('job alerts, fees, contact details and reminders', async () => {
   // The quote shows what the customer would actually pay, with the parts spelled out.
   page = await customer.get(`/jobs/${jobId}`);
   assert.match(page.text, /\$204\.00<small>total<\/small>/);
-  assert.match(page.text, /\$200\.00 quote<\/span> <span>\+ \$4\.00 payment fee/);
-  assert.ok(emailsTo('cleo@test.local', 'quote_received').some((e) => /\$204\.00/.test(e.subject) && /\$200\.00 for the job plus a \$4\.00 secure payment fee/.test(e.body_text)));
+  assert.match(page.text, /\$200\.00 quote<\/span> <span>\+ \$4\.00 service fee/);
+  assert.ok(emailsTo('cleo@test.local', 'quote_received').some((e) => /\$204\.00/.test(e.subject) && /\$200\.00 for the job plus a \$4\.00 Tradebench service fee/.test(e.body_text)));
   await customer.post(`/quotes/${quote.id}/accept`, { amount_cents: String(quote.amount_cents), quote_version: quoteVersion(db.prepare('SELECT * FROM quotes WHERE id = ?').get(quote.id)) });
   page = await customer.get(`/jobs/${jobId}`);
   assert.match(page.text, /Pay \$204\.00 to lock it in/);
@@ -241,7 +241,7 @@ test('job alerts, fees, contact details and reminders', async () => {
   assert.match(csv.text, /Replace two cracked tiles/);
 });
 
-test('a refund gives back the quote but keeps the secure payment fee', async () => {
+test('a refund gives back the quote but keeps the service fee', async () => {
   const payments = require('../src/payments');
   const user = (email, role) => Number(db.prepare("INSERT INTO users (email, password_hash, name, role) VALUES (?, '!', 'Test', ?)").run(email, role).lastInsertRowid);
   const customerId = user('refund-me@test.local', 'customer');
@@ -265,7 +265,7 @@ test('a refund gives back the quote but keeps the secure payment fee', async () 
   assert.strictEqual(p.refunded_cents, 20000);
   const email = emailsTo('refund-me@test.local', 'refunded').at(-1);
   assert.match(email.body_text, /\$200\.00 has been refunded/);
-  assert.match(email.body_text, /\$4\.00 secure payment fee isn't refundable/);
+  assert.match(email.body_text, /\$4\.00 Tradebench service fee isn't refunded/);
 
   // Refunded in the Stripe dashboard, quote amount only: Stripe doesn't call the charge refunded,
   // but it is, so it must not stay releasable.
@@ -363,7 +363,7 @@ test('backups: one file per day, however often the site restarts', async () => {
   assert.strictEqual(await backup.backup({ force: true }), first);
   assert.deepStrictEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.db')), [path.basename(first)]);
 });
-test('refunds that are our side doing give back the secure payment fee too', async () => {
+test('refunds that are our side doing give back the service fee too', async () => {
   const payments = require('../src/payments');
   const customerId = Number(db.prepare("INSERT INTO users (email, password_hash, name, role) VALUES ('late@test.local', '!', 'Late', 'customer')").run().lastInsertRowid);
   const tradieId = Number(db.prepare("INSERT INTO users (email, password_hash, name, role) VALUES ('late-tradie@test.local', '!', 'Tradie', 'tradie')").run().lastInsertRowid);

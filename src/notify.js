@@ -3,6 +3,7 @@
 
 const db = require('./db');
 const config = require('./config');
+const C = require('./constants');
 const mailer = require('./mailer');
 const E = require('./emails');
 
@@ -49,7 +50,9 @@ function jobPosted(jobId, { newAccount = false } = {}) {
   const job = q.job.get(jobId);
   if (!job) return;
   const trade = job.trade === 'other' ? 'handyman' : job.trade;
-  const tradies = q.matching.all({ trade, region: job.region, sector: job.sector }).filter((t) => t.id !== job.customer_id);
+  const licences = require('./licences');
+  const tradies = q.matching.all({ trade, region: job.region, sector: job.sector })
+    .filter((t) => t.id !== job.customer_id && licences.canWork(t.id, trade));
   for (const t of tradies) send(t, 'new_job', E.newJob(t, job));
   q.setAlerted.run(tradies.length, job.id);
   const customer = q.user.get(job.customer_id);
@@ -156,6 +159,26 @@ function tradieSubmitted(tradieId) {
   for (const a of admins()) send(a, 'admin_new_tradie', E.newTradieForReview(a, tradie, profile));
 }
 
+function licenceAdded(tradieId, kind) {
+  const tradie = q.user.get(tradieId);
+  const profile = q.profile.get(tradieId);
+  const licence = require('./licences').forTradie(tradieId).find((l) => l.kind === kind);
+  if (!licence || licence.status !== 'pending') return;
+  for (const a of admins()) send(a, 'admin_licence', E.licenceToCheck(a, tradie, profile ? profile.business_name : tradie.name, licence));
+}
+
+function licenceDecided(licenceId) {
+  const licence = require('./licences').one(licenceId);
+  const tradie = licence && q.user.get(licence.user_id);
+  if (!tradie) return;
+  if (licence.status === 'checked') {
+    const trades = Object.entries(C.TRADE_LICENCES).filter(([, kinds]) => kinds.includes(licence.kind)).map(([t]) => C.tradeName[t]);
+    send(tradie, 'licence_checked', E.licenceChecked(tradie, licence, trades));
+  } else if (licence.status === 'rejected') {
+    send(tradie, 'licence_rejected', E.licenceRejected(tradie, licence, licence.note));
+  }
+}
+
 function disputeOpened(jobId) {
   const job = q.job.get(jobId);
   const payment = q.payment.get(jobId);
@@ -209,7 +232,7 @@ module.exports = {
   ...Object.fromEntries(
     Object.entries({
       jobPosted, quoteReceived, jobClosed, reviewReceived, reviewConfirm, reviewToCheck, outsideReviewApproved, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded, newMessage,
-      tradieReviewed, tradieSubmitted, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert,
+      tradieReviewed, tradieSubmitted, licenceAdded, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert,
     }).map(([k, fn]) => [k, safe(fn)]),
   ),
   admins,

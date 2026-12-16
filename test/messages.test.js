@@ -82,6 +82,8 @@ function makeTradie(trade, name) {
   const t = makeUser('tradie', name);
   db.prepare(`INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status, insurance_expiry, payouts_enabled, stripe_account_id, approved_at)
     VALUES (?, ?, '51824753556', 'housing', ?, 'northern', 'approved', '2030-01-01', 1, 'acct_x', datetime('now'))`).run(t.id, `${name} Co`, trade);
+  const kind = { electrical: 'electrical-contractor', plumbing: 'plumbing-contractor', aircon: 'arc', painting: 'painter', scaffolding: 'scaffolding' }[trade];
+  if (kind) db.prepare("INSERT INTO tradie_licences (user_id, kind, number, status, checked_at) VALUES (?, ?, ?, 'checked', datetime('now'))").run(t.id, kind, `L${t.id}`);
   return t;
 }
 

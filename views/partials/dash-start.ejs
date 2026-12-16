@@ -7,7 +7,8 @@
     const n = (k) => counts && counts[k] ? ` (${counts[k]})` : '';
     items.push({ key: 'overview', href: '/admin', label: 'Overview' });
     items.push({ key: 'jobs', href: '/admin/jobs', label: 'Jobs' });
-    items.push({ key: 'tradies', href: '/admin/tradies', label: 'Tradies' + n('tradies') });
+    const toCheck = counts ? counts.tradies + counts.licences : 0;
+    items.push({ key: 'tradies', href: '/admin/tradies', label: 'Tradies' + (toCheck ? ` (${toCheck})` : '') });
     items.push({ key: 'users', href: '/admin/users', label: 'People' });
     items.push({ key: 'payments', href: '/admin/payments', label: 'Payments' + n('disputes') });
     items.push({ key: 'messages', href: '/messages', label: 'Messages' });
@@ -27,6 +28,7 @@
     items.push({ key: 'messages', href: '/messages', label: unreadMessages ? `Messages (${unreadMessages})` : 'Messages' });
     items.push({ key: 'reviews', href: '/dashboard/reviews', label: 'Reviews' });
     if (can('profile')) items.push({ key: 'profile', href: '/dashboard/profile', label: 'Business profile' });
+    if (can('profile')) items.push({ key: 'licences', href: '/dashboard/licences', label: 'Licences' });
     if (can('profile') && user.profile) items.push({ key: 'photos', href: '/dashboard/profile/photos', label: 'Logo and photos' });
     if (can('payouts')) items.push({ key: 'payouts', href: '/dashboard/payouts', label: 'Payouts' });
   } else {

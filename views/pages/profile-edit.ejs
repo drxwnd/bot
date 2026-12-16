@@ -73,11 +73,10 @@
 
       <hr>
 
-      <div class="field">
-        <label for="licence_no">Licence number
-          <span class="hint">Required for electrical, plumbing, gas and building work over $20,000 in WA. Leave blank if your trade doesn't need one.</span>
-        </label>
-        <input id="licence_no" name="licence_no" type="text" value="<%= values.licence_no || '' %>">
+      <div class="box licence-box">
+        <strong>Licences</strong>
+        <p class="small muted" style="margin:4px 0 8px">Electrical, plumbing, air con, painting and scaffolding work need a licence by law in WA. Add yours on the Licences page and we'll check it on the government register.</p>
+        <a class="btn ghost small" href="/dashboard/licences">Manage licences</a>
       </div>
 
       <div class="field">

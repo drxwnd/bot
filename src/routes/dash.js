@@ -12,6 +12,7 @@ const { can } = require('../permissions');
 const C = require('../constants');
 const { oneOf } = C;
 const messages = require('../messages');
+const licences = require('../licences');
 const { hasContactDetails, oneLine, lastMonths, lastDays, money } = require('../helpers');
 const { limit } = require('../ratelimit');
 const config = require('../config');
@@ -243,7 +244,7 @@ router.get('/dashboard', requireLogin, (req, res) => {
     charts: tradieCharts(req.account.ownerId),
     threads: messages.inbox(req).slice(0, 4),
     matches: approved
-      ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 5 })
+      ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 20 }).filter((j) => licences.canWork(req.account.ownerId, j.trade)).slice(0, 5)
       : [],
     months: monthSeries(q.monthly.all(req.account.ownerId)).slice(-6),
   });
@@ -259,8 +260,9 @@ router.get('/dashboard/jobs', requireLogin, (req, res, next) => {
   const profile = req.user.profile;
   const approved = profile && profile.status === 'approved';
   const query = String(req.query.q || '').trim().slice(0, 80);
+  const verifiedFor = licences.workChecker(req.account.ownerId);
   const jobs = approved
-    ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 100 })
+    ? q.matchingJobs.all({ trades: profile.trades, regions: profile.regions, sectors: profile.sectors, uid: req.account.ownerId, limit: 100 }).filter((j) => verifiedFor(j.trade))
     : [];
   res.render('pages/dash-find', {
     title: 'Jobs for you',

@@ -148,6 +148,7 @@ router.get('/tradies/:id', async (req, res, next) => {
   if (!tradie) return next();
   const reviews = reviewsFor.all({ id: tradie.id });
   recordView(req, tradie.id);
+  const verifiedLicences = require('../licences').forTradie(tradie.id).filter((l) => l.status === 'checked');
   // The tradie (or their team) looking at their own profile gets their review link to send out.
   let reviewLink = null;
   if (req.account && req.account.ownerId === tradie.id && can(req, 'profile')) {
@@ -180,6 +181,7 @@ router.get('/tradies/:id', async (req, res, next) => {
     }));
   }
   res.render('pages/tradie-profile', {
+    verifiedLicences,
     photos,
     title: `${tradie.business_name}: ${trades[0]}${trades.length > 1 ? ' and more' : ''}`,
     description: seo.truncate(`${tradie.business_name}, ${trades.join(', ').toLowerCase()} covering ${areas.slice(0, 3).join(', ')}. ${avg ? `Rated ${avg.toFixed(1)} from ${reviews.length} reviews. ` : ''}ABN and insurance checked.`),

@@ -23,7 +23,7 @@ function feeFor(cents) {
   return Math.min(Math.max(pct, config.minFeeCents), Math.floor(cents / 2));
 }
 
-// Optional "secure payment fee" the customer pays on top at checkout. 0 unless switched on.
+// Optional "Tradebench service fee" the customer pays on top at checkout. 0 unless switched on.
 function customerFeeFor(cents) {
   return Math.round((cents * config.customerFeePercent) / 100);
 }

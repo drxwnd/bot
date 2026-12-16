@@ -61,12 +61,12 @@
       <div class="box">
         <dl class="kv">
           <dt>Works in</dt><dd><%= tradie.sectors.split(',').map(s => sectorName[s]).join(', ') %></dd>
-          <dt>Trades</dt><dd><% tradie.trades.split(',').filter(s => tradeName[s]).forEach((s, i) => { %><%= i ? ', ' : '' %><% if (TRADE_INFO[s]) { %><a href="/trades/<%= s %>"><%= tradeName[s] %></a><% } else if (s === 'other') { %><%= tradie.other_trade || 'Other trade' %><% } else { %><%= tradeName[s] %><% } %><% }) %></dd>
+          <dt>Trades</dt><dd><% tradie.trades.split(',').filter(s => tradeName[s] && (!TRADE_LICENCES[s] || verifiedLicences.some(l => TRADE_LICENCES[s].includes(l.kind)))).forEach((s, i) => { %><%= i ? ', ' : '' %><% if (TRADE_INFO[s]) { %><a href="/trades/<%= s %>"><%= tradeName[s] %></a><% } else if (s === 'other') { %><%= tradie.other_trade || 'Other trade' %><% } else { %><%= tradeName[s] %><% } %><% }) %></dd>
           <dt>Areas</dt><dd><% tradie.regions.split(',').filter(s => regionName[s]).forEach((s, i) => { %><%= i ? ', ' : '' %><a href="/areas/<%= s %>"><%= regionName[s] %></a><% }) %></dd>
           <% if (tradie.years_trading) { %><dt>Experience</dt><dd><%= tradie.years_trading %> years</dd><% } %>
           <dt>ABN</dt><dd>Checked</dd>
           <dt>Insurance</dt><dd>Checked</dd>
-          <% if (tradie.licence_no) { %><dt>Licence</dt><dd class="mono"><%= tradie.licence_no %></dd><% } %>
+          <% verifiedLicences.forEach(l => { %><dt><%= licenceName[l.kind] %></dt><dd><span class="mono"><%= l.number %></span><br><span class="small muted">Checked on the register <%= shortDate(l.checked_at) %></span></dd><% }) %>
           <dt>Joined</dt><dd><%= shortDate(tradie.created_at) %></dd>
         </dl>
       </div>

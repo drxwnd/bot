@@ -8,6 +8,8 @@ const { flash, welcome, requireLogin, requireRole, requireCan, verifyCsrf } = re
 const { startBusinessView } = require('./start');
 const uploads = require('../uploads');
 const { can } = require('../permissions');
+const licences = require('../licences');
+const { hit } = require('../ratelimit');
 
 const router = express.Router();
 
@@ -132,6 +134,45 @@ router.post('/dashboard/profile/logo/delete', requireRole('tradie'), requireCan(
   res.redirect('/dashboard/profile/photos');
 });
 
+// ---- Licences: for the trades that need one, added any time after sign-up ----
+
+function licencesView(req, extra = {}) {
+  const profile = req.user.profile;
+  const trades = profile ? profile.trades.split(',') : [];
+  return {
+    title: 'Licences',
+    dashNav: 'licences',
+    licences: licences.forTradie(req.account.ownerId),
+    trades: licences.tradeStatus(req.account.ownerId, trades),
+    values: {},
+    ...extra,
+  };
+}
+
+router.get('/dashboard/licences', requireRole('tradie'), requireCan('profile'), (req, res) => {
+  const want = C.oneOf(C.licenceName, req.query.add);
+  res.render('pages/licences', licencesView(req, { values: { kind: want || '' } }));
+});
+
+router.post('/dashboard/licences', requireRole('tradie'), requireCan('profile'), (req, res) => {
+  const kind = C.oneOf(C.licenceName, req.body.kind);
+  const number = licences.cleanNumber(req.body.number);
+  let error = null;
+  if (!hit(`licence|${req.account.ownerId}`, 20, 60 * 60 * 1000)) error = "That's a lot of changes in a short time. Try again in an hour.";
+  else if (!kind) error = 'Pick which licence it is.';
+  else if (number.length < 3) error = 'Enter the licence number as it shows on your licence, including any letters at the start.';
+  if (error) return res.status(400).render('pages/licences', licencesView(req, { error, values: { kind, number } }));
+  licences.add(req.account.ownerId, kind, number);
+  notify.licenceAdded(req.account.ownerId, kind);
+  flash(req, 'success', `Thanks. We'll check your ${C.licenceName[kind].toLowerCase()} on the register, usually within one business day.`);
+  res.redirect('/dashboard/licences');
+});
+
+router.post('/dashboard/licences/:id/delete', requireRole('tradie'), requireCan('profile'), (req, res) => {
+  if (licences.remove(Number(req.params.id), req.account.ownerId)) flash(req, 'info', 'Licence removed.');
+  res.redirect('/dashboard/licences');
+});
+
 router.get('/dashboard/profile', requireRole('tradie'), requireCan('profile'), (req, res) => {
   const p = req.user.profile;
   const owner = req.account.owner;
@@ -157,7 +198,8 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
     trades: list(b.trades).filter((t) => C.tradeName[t]),
     other_trade: null,
     regions: list(b.regions).filter((r) => C.regionName[r]),
-    licence_no: String(b.licence_no || '').trim().slice(0, 50) || null,
+    // The old free-text licence field. Licences are now added on the Licences page, one per kind.
+    licence_no: req.user.profile ? req.user.profile.licence_no : null,
     tickets: String(b.tickets || '').trim().slice(0, 1000) || null,
     insurer: String(b.insurer || '').trim().slice(0, 100) || null,
     insurance_expiry: isRealDate(b.insurance_expiry) ? b.insurance_expiry : null,
@@ -185,7 +227,7 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
   const fromStart = b.from === 'start' && !req.user.profile;
   if (error && fromStart) {
     const intent = { path: 'tradie', trades: values.trades, sectors: values.sectors, regions: values.regions };
-    return res.status(400).render('pages/start-business', startBusinessView(req.user, intent, values, error));
+    return res.status(400).render('pages/start-business', startBusinessView(req.user, intent, { ...values, licence_number: licences.cleanNumber(b.licence_number) }, error));
   }
   if (error) return res.status(400).render('pages/profile-edit', { title: 'Business details', values, error });
 
@@ -203,6 +245,9 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
     });
     if (recheck) q.recheck.run(req.account.ownerId);
   })();
+  // The last get-started step can include a licence (optional there).
+  const startKind = C.oneOf(C.licenceName, b.licence_kind);
+  if (startKind && licences.cleanNumber(b.licence_number).length >= 3) licences.add(req.account.ownerId, startKind, b.licence_number);
   if (!before || before.status !== 'approved' || recheck) notify.tradieSubmitted(req.account.ownerId);
 
   flash(

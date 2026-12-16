@@ -6,6 +6,7 @@ const C = require('../constants');
 const payments = require('../payments');
 const uploads = require('../uploads');
 const notify = require('../notify');
+const licences = require('../licences');
 const guard = require('../reviewguard');
 const { perthDate, parseDollars, money, hasContactDetails, oneLine, quoteVersion } = require('../helpers');
 const { limit } = require('../ratelimit');
@@ -363,6 +364,7 @@ router.get('/jobs/:id', loadJob, (req, res) => {
     { name: `#${String(job.id).padStart(4, '0')}`, path: `/jobs/${job.id}` },
   ];
   res.render('pages/job', {
+    licenceOk: req.user && req.user.role === 'tradie' && req.account ? licences.canWork(req.account.ownerId, job.trade) : false,
     // Keep the suburb in the page title (it's what people search for) and shorten the job title instead.
     title: (() => {
       const room = 60 - job.suburb.length - 2;
@@ -441,6 +443,8 @@ router.post('/jobs/:id/quotes', requireRole('tradie'), requireCan('quote'), requ
     flash(req, 'error', "You can't quote on your own job.");
   } else if (job.trade !== 'other' && !profile.trades.split(',').includes(job.trade)) {
     flash(req, 'error', `This is a ${C.tradeName[job.trade].toLowerCase()} job. Add that trade to your business details (we'll check it) to quote on it.`);
+  } else if (!licences.canWork(req.account.ownerId, job.trade)) {
+    flash(req, 'error', `${C.tradeName[job.trade]} work needs a licence by law. Add your ${C.licenceName[C.TRADE_LICENCES[job.trade][0]].toLowerCase()} on your Licences page, and you can quote once we've checked it.`);
   } else if (!profile.insurance_expiry || profile.insurance_expiry < today) {
     flash(req, 'error', 'Your public liability insurance has expired. Update the expiry date in your business details to keep quoting.');
   } else if (!amount) {

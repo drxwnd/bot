@@ -35,6 +35,9 @@ const profile = db.prepare(`
 profile.run(t1, 'Test Tiling Co', 'housing,hotels', 'tiling,renovation', 'northern,cbd,eastern,western', null, 15, 'Test profile for local development.', 'approved');
 profile.run(t2, 'Test Plumbing', 'housing,hotels,mining', 'plumbing,handyman,aircon', 'northern,cbd,southern,fremantle,pilbara', 'PL0000', 8, null, 'approved');
 profile.run(t3, 'Not Yet Approved', 'housing', 'painting', 'peel', null, 2, null, 'pending');
+const licence = db.prepare("INSERT OR IGNORE INTO tradie_licences (user_id, kind, number, status, checked_at) VALUES (?, ?, ?, 'checked', datetime('now'))");
+licence.run(t2, 'plumbing-contractor', 'PL0000');
+licence.run(t2, 'arc', 'L000000');
 
 const jobCount = db.prepare('SELECT COUNT(*) AS n FROM jobs').get().n;
 if (!jobCount) {

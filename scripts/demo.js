@@ -5,6 +5,7 @@
 //
 // Every account's password is: password123
 
+const C = require('../src/constants');
 const config = require('../src/config');
 if (config.isProd) {
   console.error('Refusing to load demo data in production.');
@@ -40,6 +41,14 @@ function tradie(email, name, phone, p) {
       @status, @payouts, @acct, datetime('now', '-100 days'))`).run({
     id, abn: '51824753556', licence: null, tickets: null, status: 'approved', payouts: 1, acct: `acct_demo_${id}`, ...p,
   });
+  // Approved demo tradies have their licences checked, so they get jobs in licensed trades.
+  if ((p.status || 'approved') === 'approved') {
+    const kinds = new Set(p.trades.split(',').map((t) => (C.TRADE_LICENCES[t] || [])[0]).filter(Boolean));
+    for (const kind of kinds) {
+      db.prepare("INSERT INTO tradie_licences (user_id, kind, number, status, checked_at) VALUES (?, ?, ?, 'checked', datetime('now', '-90 days'))")
+        .run(id, kind, ({ 'electrical-contractor': /^EC/, 'plumbing-contractor': /^PL/ }[kind] || /^$/).test(p.licence || '') ? p.licence : `DEMO ${1000 + id}`);
+    }
+  }
   return id;
 }
 

@@ -90,14 +90,14 @@ const T = {
 
   // `updated` when a tradie changes a quote they'd already sent, so it doesn't read as a second tradie.
   quoteReceived: (customer, job, quote, business, count, updated = false) => {
-    // The price shown is what the customer would pay, payment fee included.
+    // The price shown is what the customer would pay, service fee included.
     const fee = customerFeeFor(quote.amount_cents);
     const total = money(quote.amount_cents + fee);
     return layout({
       subject: updated ? `${business} updated their quote: ${total}` : `New quote for your job: ${total} from ${business}`,
       heading: updated ? `${business} updated their quote to ${total}` : `${business} quoted ${total}`,
       lines: [
-        ...(fee ? [`That's ${money(quote.amount_cents)} for the job plus a ${money(fee)} secure payment fee.`] : []),
+        ...(fee ? [`That's ${money(quote.amount_cents)} for the job plus a ${money(fee)} Tradebench service fee.`] : []),
         updated
           ? `For your job "${job.title}" in ${job.suburb}. This replaces the price they sent before.`
           : `For your job "${job.title}" in ${job.suburb}. ${count > 1 ? `You now have ${count} quotes to compare.` : "It's your first quote. More usually follow within a day or two."}`,
@@ -178,12 +178,12 @@ const T = {
           ['Job', `${jobNo(job)} ${job.title}`],
           ['Tradie', business],
           ...(payment.customer_fee_cents
-            ? [['Quote', money(payment.amount_cents)], ['Secure payment fee', money(payment.customer_fee_cents)]]
+            ? [['Quote', money(payment.amount_cents)], ['Tradebench service fee', money(payment.customer_fee_cents)]]
             : []),
           ['Paid', money(payment.amount_cents + payment.customer_fee_cents)],
         ], total: true },
         "Nothing goes to the tradie until you tell us the job's done. If something goes wrong, reply to this email before you release the payment.",
-        ...(payment.customer_fee_cents ? ["If the job is refunded, the quote amount comes back to you. The secure payment fee isn't refundable."] : []),
+        ...(payment.customer_fee_cents ? ["If the job is refunded, the quote amount comes back to you. The service fee isn't refundable once work has started."] : []),
       ],
       button: { label: 'View the job', href: url(`/jobs/${job.id}`) },
     }),
@@ -240,7 +240,7 @@ const T = {
       lines: [
         `${money(payment.refunded_cents ?? payment.amount_cents)} has been refunded to your card for "${job.title}". It usually shows up within 5 to 10 business days, depending on your bank.`,
         ...(payment.customer_fee_cents && (payment.refunded_cents ?? payment.amount_cents) < payment.amount_cents + payment.customer_fee_cents
-          ? [`The ${money(payment.customer_fee_cents)} secure payment fee isn't refundable, as it covers card costs that were already paid.`]
+          ? [`The ${money(payment.customer_fee_cents)} Tradebench service fee isn't refunded, as our part of the job was done.`]
           : []),
       ],
       button: { label: 'Post another job', href: url('/jobs/new') },
@@ -387,7 +387,7 @@ const T = {
       subject: `Pay to lock in ${business}: ${job.title}`,
       heading: `${business} is waiting on your payment`,
       lines: [
-        `You accepted ${business}'s quote for "${job.title}". Pay ${money(quote.amount_cents + fee)} to lock it in${fee ? ` (${money(quote.amount_cents)} for the job plus a ${money(fee)} secure payment fee)` : ''}.`,
+        `You accepted ${business}'s quote for "${job.title}". Pay ${money(quote.amount_cents + fee)} to lock it in${fee ? ` (${money(quote.amount_cents)} for the job plus a ${money(fee)} Tradebench service fee)` : ''}.`,
         `We hold the money until you tell us the job's done. Once it's paid, ${business} gets your details to book a time.`,
         "Changed your mind? Close the job from its page so they're not left waiting.",
       ],
@@ -468,6 +468,38 @@ const T = {
         "We've checked it and it's on your public profile now. You can post one reply, which shows under the review.",
       ],
       button: { label: 'See your reviews', href: url('/dashboard/reviews') },
+    }),
+
+  licenceToCheck: (admin, tradie, business, licence) =>
+    layout({
+      subject: `Licence to check: ${business}`,
+      heading: 'A licence to check',
+      lines: [
+        `${business} (${tradie.name}) added their ${C.licenceName[licence.kind].toLowerCase()}: ${licence.number}.`,
+        `Look it up on the ${C.REGISTERS[C.LICENCES.find((l) => l.slug === licence.kind).register].name}, check the name matches and it's current, then mark it on the Tradies page.`,
+      ],
+      button: { label: 'Check it', href: url('/admin/tradies') },
+    }),
+
+  licenceChecked: (tradie, licence, trades) =>
+    layout({
+      subject: `Your ${C.licenceName[licence.kind].toLowerCase()} is verified`,
+      heading: "You're verified",
+      lines: [
+        `We've checked your ${C.licenceName[licence.kind].toLowerCase()} (${licence.number}) on the register. It now shows on your profile${trades.length ? `, and you'll get ${trades.join(' and ').toLowerCase()} jobs` : ''}.`,
+      ],
+      button: { label: 'See jobs for you', href: url('/dashboard/jobs') },
+    }),
+
+  licenceRejected: (tradie, licence, note) =>
+    layout({
+      subject: `We couldn't confirm your ${C.licenceName[licence.kind].toLowerCase()}`,
+      heading: "We couldn't confirm your licence",
+      lines: [
+        `We looked up ${licence.number} on the register and couldn't match it to you or your business${note ? `: ${note}` : '.'}`,
+        "Check the number on your licence, including any letters at the start, and add it again. If you think it's right, reply to this email and we'll sort it out.",
+      ],
+      button: { label: 'Update your licence', href: url('/dashboard/licences') },
     }),
 
   adminAlert: (admin, text) =>

@@ -41,6 +41,7 @@ function loadSession(req, res, next) {
   res.locals.user = req.user;
   res.locals.homeFor = homeFor;
   res.locals.adminCounts = req.user && req.user.role === 'admin' ? adminCountsQ.get() : null;
+  res.locals.verifyNudge = req.method === 'GET' ? verifyNudge(req) : null;
   res.locals.account = req.account;
   res.locals.can = (action) => can(req, action);
   res.locals.csrf = req.session.csrf;
@@ -53,10 +54,36 @@ function loadSession(req, res, next) {
   next();
 }
 
+// The reminder at the bottom of the page for a tradie who isn't verified yet and has something to do
+// about it. Null when they're verified, or when they're just waiting on us. `key` changes with the
+// reason, so dismissing one reminder doesn't hide a new one.
+const NUDGE_SKIP = /^\/(start|dashboard\/profile|dashboard\/licences|verify-email|tour|logout)/;
+function verifyNudge(req) {
+  if (!req.user || req.user.role !== 'tradie' || !req.account || !can(req, 'profile') || NUDGE_SKIP.test(req.path)) return null;
+  const p = req.user.profile;
+  const today = new Date().toISOString().slice(0, 10);
+  if (!p) return { key: 'details', title: "Your profile isn't verified yet", text: 'Add your business details so we can check you. Then you can quote on jobs.', href: '/dashboard/profile' };
+  if (p.status === 'rejected') return { key: 'rejected', title: "We couldn't verify your profile", text: 'Check your business details and send them again.', href: '/dashboard/profile' };
+  if (!p.insurance_expiry || p.insurance_expiry < today) return { key: 'insurance', title: 'Your insurance has expired', text: 'Add your new expiry date to stay verified and keep quoting.', href: '/dashboard/profile' };
+  const missing = require('./licences').tradeStatus(req.account.ownerId, p.trades.split(',')).find((t) => t.status === 'missing' || t.status === 'rejected');
+  if (missing) {
+    return {
+      key: `licence-${missing.trade}-${missing.status}`,
+      title: `You're not verified for ${missing.tradeName.toLowerCase()} yet`,
+      text: missing.status === 'rejected'
+        ? `We couldn't confirm your ${missing.licenceName.toLowerCase()}. Check the number and add it again.`
+        : `Add your ${missing.licenceName.toLowerCase()} so we can check it. Until then you won't get ${missing.tradeName.toLowerCase()} jobs.`,
+      href: `/dashboard/licences?add=${missing.kinds[0]}#add`,
+    };
+  }
+  return null;
+}
+
 // For the admin side menu: tradies and reviews to check, card disputes, failed emails this week.
 const adminCountsQ = db.prepare(`
   SELECT
     (SELECT COUNT(*) FROM tradie_profiles WHERE status = 'pending') AS tradies,
+    (SELECT COUNT(*) FROM tradie_licences WHERE status = 'pending') AS licences,
     (SELECT COUNT(*) FROM reviews WHERE status = 'pending') + (SELECT COUNT(*) FROM outside_reviews WHERE status = 'pending') AS reviews,
     (SELECT COUNT(*) FROM payments WHERE disputed = 1) AS disputes,
     (SELECT COUNT(*) FROM emails WHERE status = 'failed' AND created_at > datetime('now', '-7 days')) AS failedEmails`);

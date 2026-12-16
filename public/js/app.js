@@ -340,3 +340,23 @@ document.querySelectorAll('form[data-signals]').forEach(function (form) {
   }
   setTimeout(check, 4000);
 })();
+
+// The "not verified yet" reminder for tradies: slides up a moment after the page opens; the X slides
+// it away and hides that reminder for a day (a new reason shows straight away).
+(function () {
+  var pop = document.querySelector('.verify-pop');
+  if (!pop) return;
+  var store = 'tb-verify-pop:' + pop.getAttribute('data-key');
+  try {
+    var hiddenUntil = Number(localStorage.getItem(store) || 0);
+    if (hiddenUntil > Date.now()) return;
+  } catch (e) {}
+  pop.hidden = false;
+  setTimeout(function () { pop.classList.add('in'); }, 600);
+  pop.querySelector('.verify-pop-close').addEventListener('click', function () {
+    try { localStorage.setItem(store, String(Date.now() + 24 * 60 * 60 * 1000)); } catch (e) {}
+    pop.classList.remove('in');
+    pop.classList.add('out');
+    setTimeout(function () { pop.hidden = true; }, 400);
+  });
+})();

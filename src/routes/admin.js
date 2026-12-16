@@ -5,6 +5,7 @@ const notify = require('../notify');
 const indexnow = require('../indexnow');
 const { flash, requireRole } = require('../middleware');
 const messages = require('../messages');
+const licences = require('../licences');
 const { can } = require('../permissions');
 const config = require('../config');
 const QRCode = require('qrcode');
@@ -143,7 +144,7 @@ const setupList = () => [
   ['Stripe webhook', config.stripeWebhookSecret ? 'Set' : 'Not set', Boolean(config.stripeWebhookSecret)],
   ['Email', config.resendApiKey ? 'Resend' : config.postmarkToken ? 'Postmark' : 'Not set up, emails are only logged below', config.emailEnabled],
   ['Tradie fee', `${config.feePercent}%${config.minFeeCents ? `, minimum ${config.minFeeCents / 100}` : ', no minimum'}`, true],
-  ['Customer payment fee', config.customerFeePercent ? `${config.customerFeePercent}%` : 'Off', true],
+  ['Customer service fee', config.customerFeePercent ? `${config.customerFeePercent}%` : 'Off', true],
   ['Visitor stats', config.plausibleDomain ? `Plausible (${config.plausibleDomain})` : 'Off', Boolean(config.plausibleDomain)],
 ];
 
@@ -207,7 +208,12 @@ router.get('/jobs', (req, res) => {
 });
 
 router.get('/tradies', (req, res) => {
-  res.render('pages/admin', { title: 'Tradies', section: 'tradies', dashNav: 'tradies', tradies: q.tradies.all() });
+  const tradies = q.tradies.all().map((t) => ({
+    ...t,
+    licences: licences.forTradie(t.user_id),
+    needs: licences.tradeStatus(t.user_id, t.trades.split(',')).filter((s) => s.status === 'missing' || s.status === 'rejected'),
+  }));
+  res.render('pages/admin', { title: 'Tradies', section: 'tradies', dashNav: 'tradies', tradies });
 });
 
 router.get('/users', (req, res) => {
@@ -327,6 +333,18 @@ router.post('/reviews/:kind/:id/:action', (req, res, next) => {
   res.redirect('/admin/reviews');
 });
 
+// A licence the admin has looked up on the register: verified, or couldn't be confirmed (with a reason).
+router.post('/licences/:id/:action', (req, res, next) => {
+  const status = { checked: 'checked', reject: 'rejected' }[req.params.action];
+  const licence = licences.one(Number(req.params.id));
+  if (!status || !licence) return next();
+  const note = status === 'rejected' ? String(req.body.note || '').trim().slice(0, 200) : null;
+  licences.decide(licence.id, status, note, req.user.id);
+  notify.licenceDecided(licence.id);
+  flash(req, 'success', status === 'checked' ? `Licence ${licence.number} marked verified. We've emailed them.` : `Licence ${licence.number} marked not confirmed. We've emailed them.`);
+  res.redirect('/admin/tradies');
+});
+
 router.post('/tradies/:id/:action', (req, res, next) => {
   if (!['approve', 'reject'].includes(req.params.action)) return next();
   const status = req.params.action === 'approve' ? 'approved' : 'rejected';
@@ -360,7 +378,7 @@ router.post('/payments/:id/:action', async (req, res, next) => {
   try {
     if (req.params.action === 'release') await payments.release(payment, q.tradieForPayment.get(payment.id));
     // A no-show, or a job cancelled before work started, gets everything back including the secure
-    // payment fee. Quote-only is for a part-done job where the fee stays.
+    // service fee. Quote-only is for a part-done job where the fee stays.
     else await payments.refund(payment, { full: req.body.full === '1' });
     flash(req, 'success', `Payment ${req.params.action === 'release' ? 'released' : 'refunded'}.`);
   } catch (err) {
