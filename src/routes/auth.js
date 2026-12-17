@@ -118,6 +118,7 @@ router.post('/login', loginLimit, async (req, res) => {
 
   attempts.delete(ipEmail);
   forEmail.n = Math.max(0, forEmail.n - 1);
+  if (user.suspended_at) return page(403, `This account is suspended. Email ${config.supportEmail} if you think that's a mistake.`);
   if (twostep.isOn(user)) return askForCode(req, res, user.id, safeNext(req.body.next));
   logIn(req, user.id);
   res.redirect(safeNext(req.body.next));

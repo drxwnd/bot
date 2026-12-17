@@ -231,6 +231,9 @@ router.get('/tradies', (req, res) => {
   res.render('pages/admin', { title: 'Tradies', section: 'tradies', dashNav: 'tradies', tradies });
 });
 
+// Finding and managing individual accounts.
+router.use(require('./admin-people'));
+
 router.get('/users', (req, res) => {
   res.render('pages/admin', {
     title: 'People', section: 'users', dashNav: 'users',

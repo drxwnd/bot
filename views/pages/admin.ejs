@@ -178,7 +178,7 @@
               <% if (t.licence_no && !t.licences.length) { %><div class="licence-line muted">Typed in before: <span class="mono"><%= t.licence_no %></span></div><% } %>
               <div class="licence-line"><%= t.insurer %>, exp. <%= t.insurance_expiry %></div>
             </td>
-            <td class="small"><%= t.name %><br><a href="mailto:<%= t.email %>"><%= t.email %></a> <% if (t.email_verified_at) { %><span class="tag verified">confirmed</span><% } else { %><span class="tag pending">not confirmed</span><% } %><br><%= t.phone %></td>
+            <td class="small"><a href="/admin/users/<%= t.user_id %>"><%= t.name %></a><br><a href="mailto:<%= t.email %>"><%= t.email %></a> <% if (t.email_verified_at) { %><span class="tag verified">confirmed</span><% } else { %><span class="tag pending">not confirmed</span><% } %><br><%= t.phone %></td>
             <td><span class="tag <%= t.status %>"><%= t.status %></span><% if (t.payouts_enabled) { %><br><span class="small muted">payouts on</span><% } %>
               <% if (t.status === 'rejected' && t.reject_reason) { %><div class="small muted" style="margin-top:6px;max-width:220px">Reason: <%= t.reject_reason %></div><% } %>
               <% t.questions.forEach(qn => { %><div class="admin-question small"><strong>They asked</strong> (<%= ago(qn.created_at) %>): <%= qn.body %><br><a href="mailto:<%= t.email %>?subject=<%= encodeURIComponent('About your ' + siteName + ' profile') %>">Reply by email</a></div><% }) %>
@@ -210,6 +210,12 @@
 
 <% } else if (section === 'users') { %>
   <div class="dash-head"><h1>People</h1></div>
+  <form class="people-search" method="get" action="/admin/users/find" role="search" style="margin-bottom:20px">
+    <label for="people-q" class="sr-only">Find an account</label>
+    <input id="people-q" name="q" type="search" placeholder="Find an account to manage: name, email, phone or business">
+    <button class="btn">Find</button>
+    <a class="btn ghost" href="/admin/users/find">See everyone</a>
+  </form>
   <div class="stats" style="margin-bottom:20px">
     <div><span>Customers</span><b><%= users.customers %></b></div>
     <div><span>Tradie businesses</span><b><%= users.tradies %></b></div>
@@ -245,7 +251,7 @@
           <% if (!newestUsers.length) { %><tr><td colspan="4" class="muted">Nobody has signed up yet.</td></tr><% } %>
           <% newestUsers.forEach(u => { %>
             <tr>
-              <td><%= u.role === 'tradie' && u.business_name ? u.business_name : u.name %><% if (u.role === 'tradie' && u.business_name) { %><br><span class="small muted"><%= u.name %></span><% } else if (u.company) { %><br><span class="small muted"><%= u.company %></span><% } %></td>
+              <td><a href="/admin/users/<%= u.id %>"><%= u.role === 'tradie' && u.business_name ? u.business_name : u.name %></a><% if (u.role === 'tradie' && u.business_name) { %><br><span class="small muted"><%= u.name %></span><% } else if (u.company) { %><br><span class="small muted"><%= u.company %></span><% } %></td>
               <td>
                 <% if (u.role === 'customer') { %>Customer<% if (u.jobs) { %> <span class="small muted">· <%= u.jobs %> job<%= u.jobs === 1 ? '' : 's' %></span><% } %>
                 <% } else if (!u.profile_status) { %>Tradie <span class="small muted">· no details yet</span>

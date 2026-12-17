@@ -1,0 +1,122 @@
+<%- include('../partials/dash-start') %>
+<% const isTradie = person.role === 'tradie'; const lock = mayChange ? '' : 'disabled'; %>
+<p class="small" style="margin:0 0 6px"><a href="/admin/users/find">&larr; All accounts</a></p>
+<div class="dash-head">
+  <h1><%= isTradie && profile ? profile.business_name : person.name %></h1>
+</div>
+<p class="muted" style="margin-top:-8px">
+  #<%= person.id %> · <%= person.role === 'admin' ? 'Staff' : isTradie ? 'Tradie' : 'Customer' %>
+  <% if (membership) { %>· <%= membership.role %> on <a href="/admin/users/<%= membership.owner_id %>"><%= membership.business %></a><% } %>
+  · joined <%= ago(person.created_at) %>
+  <% if (person.suspended_at) { %><span class="tag rejected">suspended</span><% } %>
+  <% if (profile) { %><span class="tag <%= profile.status %>"><%= profile.status %></span><% } %>
+  <% if (isTradie && profile && profile.status === 'approved') { %>· <a href="/tradies/<%= person.id %>" target="_blank" rel="noopener">public profile</a><% } %>
+</p>
+<% if (person.role === 'admin') { %><p class="notice info">Staff accounts are managed on the <a href="/team">Staff page</a>. This page is look-only for them.</p><% } else if (!mayChange) { %><p class="notice info">Support accounts can look but not change accounts.</p><% } %>
+<% if (person.suspended_at) { %><p class="notice error">Suspended <%= ago(person.suspended_at) %>: <%= person.suspended_reason %></p><% } %>
+
+<div class="person-grid">
+  <section class="card">
+    <div class="card-head"><h2>Details</h2></div>
+    <form method="post" action="/admin/users/<%= person.id %>/details">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <fieldset <%= lock %> class="plain-fieldset">
+        <div class="field"><label for="p-name">Name</label><input id="p-name" type="text" name="name" value="<%= person.name %>" maxlength="80" required></div>
+        <div class="field"><label for="p-email">Email</label><input id="p-email" name="email" type="email" value="<%= person.email %>" maxlength="200" required>
+          <label class="check-row small"><input type="checkbox" name="email_confirmed" value="1"> <span>If you change it: I know the new address is theirs (mark it confirmed)</span></label></div>
+        <div class="field"><label for="p-phone">Phone</label><input id="p-phone" type="text" name="phone" value="<%= person.phone || '' %>" maxlength="30"></div>
+        <div class="field"><label for="p-company">Company</label><input id="p-company" type="text" name="company" value="<%= person.company || '' %>" maxlength="100"></div>
+        <label class="check-row"><input type="checkbox" name="email_alerts" value="1" <%= person.email_alerts ? 'checked' : '' %>> <span>Gets job alert and reminder emails</span></label>
+        <button class="btn" style="margin-top:12px">Save details</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Login and security</h2></div>
+    <dl class="kv">
+      <dt>Email</dt><dd><%= person.email_verified_at ? `Confirmed ${ago(person.email_verified_at)}` : 'Not confirmed' %></dd>
+      <dt>Two-step login</dt><dd><%= twoStepOn ? 'On' : 'Off' %></dd>
+    </dl>
+    <% if (mayChange) { %>
+      <div class="person-actions">
+        <% const act = (a, label, confirm, cls = 'btn ghost small') => { %>
+          <form method="post" action="/admin/users/<%= person.id %>/action/<%= a %>" data-confirm="<%= confirm %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="<%= cls %>"><%= label %></button></form>
+        <% } %>
+        <% if (!person.email_verified_at) act('confirm-email', 'Mark email confirmed', `Mark ${person.email} as confirmed? Only if you know it's really theirs.`); %>
+        <% act('send-reset', 'Email a password reset link', `Email a password reset link to ${person.email}?`); %>
+        <% act('log-out', 'Log out everywhere', 'Log them out on every device?'); %>
+        <% if (twoStepOn) act('two-step-off', 'Turn off two-step login', "Turn off their two-step login? Only do this once you're sure it's really them asking (they lost their phone)."); %>
+        <% if (person.suspended_at) act('restore', 'Restore account', 'Let them log in again?', 'btn small'); %>
+      </div>
+      <% if (!person.suspended_at) { %>
+        <details class="reject-box" style="margin-top:14px">
+          <summary class="btn ghost small danger-text">Suspend account</summary>
+          <form method="post" action="/admin/users/<%= person.id %>/action/suspend" data-confirm="Suspend <%= person.name %>? They'll be logged out and can't log in until you restore it.">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <label class="small" for="s-reason">Why? (for your records)</label>
+            <input id="s-reason" type="text" name="reason" maxlength="200" required placeholder="e.g. Fake reviews, abusive messages">
+            <button class="btn small">Suspend</button>
+          </form>
+        </details>
+      <% } %>
+    <% } %>
+  </section>
+</div>
+
+<% if (isTradie && profile) { %>
+  <section class="card" id="business" style="margin-top:24px">
+    <div class="card-head"><h2>Business profile</h2></div>
+    <form method="post" action="/admin/users/<%= person.id %>/business">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <fieldset <%= lock %> class="plain-fieldset">
+        <div class="row">
+          <div class="field"><label for="b-name">Business name</label><input id="b-name" type="text" name="business_name" value="<%= profile.business_name %>" maxlength="100" required></div>
+          <div class="field"><label for="b-abn">ABN <a class="small" href="https://abr.business.gov.au/ABN/View?abn=<%= profile.abn %>" target="_blank" rel="noopener">look up</a></label><input id="b-abn" type="text" name="abn" value="<%= profile.abn ? formatAbn(profile.abn) : '' %>">
+            <label class="check-row small"><input type="checkbox" name="abn_checked" value="1" <%= profile.abn && profile.abn_checked === profile.abn ? 'checked' : '' %>> <span>ABN checked (gives the Verified badge)</span></label></div>
+        </div>
+        <span class="label">Trades</span>
+        <div class="checks"><% TRADES.forEach(t => { %><label><input type="checkbox" name="trades" value="<%= t.slug %>" <%= profile.trades.split(',').includes(t.slug) ? 'checked' : '' %>> <%= t.name %></label><% }) %></div>
+        <span class="label">Kinds of work</span>
+        <div class="checks"><% SECTORS.forEach(s => { %><label><input type="checkbox" name="sectors" value="<%= s.slug %>" <%= String(profile.sectors || '').split(',').includes(s.slug) ? 'checked' : '' %>> <%= s.name %></label><% }) %></div>
+        <span class="label">Areas</span>
+        <div class="checks"><% REGIONS.forEach(r => { %><label><input type="checkbox" name="regions" value="<%= r.slug %>" <%= profile.regions.split(',').includes(r.slug) ? 'checked' : '' %>> <%= r.name %></label><% }) %></div>
+        <div class="row">
+          <div class="field"><label for="b-insurer">Insurer</label><input id="b-insurer" type="text" name="insurer" value="<%= profile.insurer || '' %>" maxlength="100"></div>
+          <div class="field"><label for="b-exp">Insurance expiry</label><input id="b-exp" name="insurance_expiry" type="date" value="<%= profile.insurance_expiry || '' %>"></div>
+          <div class="field"><label for="b-years">Years trading</label><input id="b-years" type="text" name="years_trading" inputmode="numeric" value="<%= profile.years_trading ?? '' %>" maxlength="2"></div>
+        </div>
+        <div class="field"><label for="b-bio">About them</label><textarea id="b-bio" name="bio" rows="3" maxlength="1500"><%= profile.bio || '' %></textarea></div>
+        <div class="row">
+          <div class="field"><label for="b-status">Status</label>
+            <select id="b-status" name="status">
+              <% ['pending', 'approved', 'rejected'].forEach(s => { %><option value="<%= s %>" <%= profile.status === s ? 'selected' : '' %>><%= s === 'pending' ? 'Waiting for checks' : s === 'approved' ? 'Approved (can quote)' : 'Turned down' %></option><% }) %>
+            </select>
+            <span class="hint">They're emailed if this changes to approved or turned down.</span></div>
+          <div class="field"><label for="b-reason">If turning down: why (they see this)</label><input id="b-reason" type="text" name="reject_reason" maxlength="300" value="<%= profile.status === 'rejected' ? profile.reject_reason || '' : '' %>"></div>
+          <div class="field"><label for="b-pro">Pro until <span class="hint" style="display:inline">(blank = no Pro)</span></label><input id="b-pro" name="pro_until" type="date" value="<%= profile.pro_until ? profile.pro_until.slice(0, 10) : '' %>">
+            <span class="hint"><%= profile.pro_sub_id ? 'They pay for Pro in Stripe; renewals may change this date.' : 'Give free Pro by setting a date.' %></span></div>
+        </div>
+        <button class="btn">Save business profile</button>
+      </fieldset>
+    </form>
+  </section>
+<% } %>
+
+<div class="person-grid" style="margin-top:24px">
+  <% if (jobs.length) { %>
+    <section class="card"><div class="card-head"><h2>Their jobs</h2></div>
+      <ul class="plain-list"><% jobs.forEach(j => { %><li><a href="/jobs/<%= j.id %>">#<%= j.id %> <%= j.title %></a> <span class="small muted"><%= STATUS_LABEL[j.status] || j.status %> · <%= ago(j.created_at) %></span></li><% }) %></ul>
+    </section>
+  <% } %>
+  <% if (quotes.length) { %>
+    <section class="card"><div class="card-head"><h2>Their quotes</h2></div>
+      <ul class="plain-list"><% quotes.forEach(qt => { %><li><a href="/jobs/<%= qt.job_id %>">#<%= qt.job_id %> <%= qt.title %></a> <span class="small muted"><%= money(qt.amount_cents) %> · <%= qt.status %></span></li><% }) %></ul>
+    </section>
+  <% } %>
+  <section class="card"><div class="card-head"><h2>Changes made by admins</h2></div>
+    <% if (!history.length) { %><p class="muted small">None yet.</p><% } %>
+    <ul class="plain-list"><% history.forEach(h => { %><li><strong><%= h.action %></strong><% if (h.detail) { %>: <%= h.detail %><% } %><br><span class="small muted"><%= h.admin_name %>, <%= ago(h.created_at) %></span></li><% }) %></ul>
+  </section>
+</div>
+<%- include('../partials/dash-end') %>

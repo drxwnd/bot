@@ -4,7 +4,7 @@ const { can, ROLE_NAMES } = require('./permissions');
 // Loaded first so its tables exist for the admin counts below.
 require('./security');
 
-const getUser = db.prepare("SELECT id, email, name, phone, role, company, admin_level, session_key, email_verified_at, totp_enabled_at, password_hash = '!' AS disabled FROM users WHERE id = ?");
+const getUser = db.prepare("SELECT id, email, name, phone, role, company, admin_level, session_key, email_verified_at, totp_enabled_at, (password_hash = '!' OR suspended_at IS NOT NULL) AS disabled FROM users WHERE id = ?");
 const getProfile = db.prepare('SELECT * FROM tradie_profiles WHERE user_id = ?');
 const getMembership = db.prepare("SELECT * FROM team_members WHERE user_id = ? AND status = 'active'");
 

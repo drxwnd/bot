@@ -384,6 +384,9 @@ addColumn('users', 'totp_secret', 'TEXT');
 addColumn('users', 'totp_pending', 'TEXT');
 addColumn('users', 'totp_enabled_at', 'TEXT');
 addColumn('users', 'totp_last_step', 'INTEGER');
+// Suspended by an admin (src/routes/admin-people.js): can't log in until restored.
+addColumn('users', 'suspended_at', 'TEXT');
+addColumn('users', 'suspended_reason', 'TEXT');
 db.exec(`
 CREATE TABLE IF NOT EXISTS email_verifications (
   token_hash TEXT PRIMARY KEY,

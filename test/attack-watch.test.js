@@ -148,3 +148,58 @@ test('an address that keeps attacking is blocked for an hour, the admin is email
   const c = await login(makeUser('customer').email);
   assert.notStrictEqual((await c.get('/admin/security')).status, 200);
 });
+
+test('admin account controls: find, edit, reset, suspend and restore, with a history', async () => {
+  db.exec('DELETE FROM security_events; DELETE FROM blocked_ips');
+  const boss = makeUser('admin', 'Boss Three');
+  const a = await login(boss.email);
+  const c = makeUser('customer', 'Cara Customer');
+  let page = await a.get('/admin/users/find?q=Cara');
+  assert.match(page.text, new RegExp(`/admin/users/${c.id}`));
+  page = await a.get(`/admin/users/${c.id}`);
+  assert.strictEqual(page.status, 200);
+  // Edit details, including a new email (not confirmed unless ticked).
+  await a.post(`/admin/users/${c.id}/details`, { name: 'Cara Smith', email: 'cara.new@test.local', phone: '0400 111 222', company: '' });
+  let u = one('SELECT * FROM users WHERE id = ?', c.id);
+  assert.strictEqual(u.name, 'Cara Smith');
+  assert.strictEqual(u.email, 'cara.new@test.local');
+  assert.strictEqual(u.email_verified_at, null);
+  await a.post(`/admin/users/${c.id}/action/confirm-email`);
+  assert.ok(one('SELECT email_verified_at FROM users WHERE id = ?', c.id).email_verified_at);
+  await a.post(`/admin/users/${c.id}/action/send-reset`);
+  assert.strictEqual(one('SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ?', c.id).n, 1);
+  // Suspended: logged out and can't log in.
+  const cb = await login('cara.new@test.local');
+  await a.post(`/admin/users/${c.id}/action/suspend`, { reason: 'Testing' });
+  assert.strictEqual((await cb.get('/dashboard')).status, 302);
+  const again = browser();
+  await again.get('/login');
+  const res = await again.post('/login', { email: 'cara.new@test.local', password: 'longpassword' });
+  assert.match(res.text, /This account is suspended/);
+  await a.post(`/admin/users/${c.id}/action/restore`);
+  await login('cara.new@test.local');
+  page = await a.get(`/admin/users/${c.id}`);
+  assert.match(page.text, /Suspended: Testing/);
+  assert.match(page.text, /Restored the account/);
+
+  // Tradie: business profile, status, ABN check and free Pro.
+  const t = makeUser('tradie', 'Tom Tradie');
+  db.prepare("INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status, insurance_expiry) VALUES (?, 'Tom Tiling', '51824753556', 'housing', 'tiling', 'northern', 'pending', '2030-01-01')").run(t.id);
+  await a.get(`/admin/users/${t.id}`);
+  await a.post(`/admin/users/${t.id}/business`, { business_name: 'Tom Tiling & Stone', abn: '51 824 753 556', abn_checked: '1', trades: 'tiling', sectors: 'housing', regions: 'northern', insurer: 'QBE', insurance_expiry: '2030-01-01', status: 'approved', pro_until: '2030-06-30' });
+  const p = one('SELECT * FROM tradie_profiles WHERE user_id = ?', t.id);
+  assert.strictEqual(p.business_name, 'Tom Tiling & Stone');
+  assert.strictEqual(p.status, 'approved');
+  assert.strictEqual(p.abn_checked, '51824753556');
+  assert.match(p.pro_until, /^2030-06-30/);
+
+  // Support staff can look but not change; customers can't look.
+  const support = makeUser('admin', 'Sue Support');
+  db.prepare("UPDATE users SET admin_level = 'support' WHERE id = ?").run(support.id);
+  const s = await login(support.email);
+  assert.strictEqual((await s.get(`/admin/users/${c.id}`)).status, 200);
+  await s.post(`/admin/users/${c.id}/details`, { name: 'Hacked', email: 'cara.new@test.local' });
+  assert.strictEqual(one('SELECT name FROM users WHERE id = ?', c.id).name, 'Cara Smith');
+  const cust = await login(makeUser('customer').email);
+  assert.notStrictEqual((await cust.get(`/admin/users/${c.id}`)).status, 200);
+});

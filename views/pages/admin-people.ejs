@@ -1,0 +1,32 @@
+<%- include('../partials/dash-start') %>
+<div class="dash-head"><h1>Find an account</h1></div>
+<form class="people-search" method="get" action="/admin/users/find" role="search">
+  <label for="people-q" class="sr-only">Name, email, phone, business or account number</label>
+  <input id="people-q" name="q" type="search" value="<%= text %>" placeholder="Name, email, phone, business or account number" autofocus>
+  <select name="role" aria-label="Kind of account">
+    <option value="">Everyone</option>
+    <option value="customer" <%= role === 'customer' ? 'selected' : '' %>>Customers</option>
+    <option value="tradie" <%= role === 'tradie' ? 'selected' : '' %>>Tradies</option>
+    <option value="admin" <%= role === 'admin' ? 'selected' : '' %>>Staff</option>
+  </select>
+  <button class="btn">Search</button>
+</form>
+<p class="small muted"><%= people.length === 100 ? 'Showing the newest 100. Search to narrow it down.' : `${people.length} account${people.length === 1 ? '' : 's'}` %></p>
+<div class="table-wrap" style="margin-bottom:48px">
+  <table>
+    <thead><tr><th>Name</th><th>Kind</th><th>Email</th><th>Joined</th><th></th></tr></thead>
+    <tbody>
+      <% if (!people.length) { %><tr><td colspan="5" class="muted">Nobody matches.</td></tr><% } %>
+      <% people.forEach(u => { %>
+        <tr>
+          <td><a href="/admin/users/<%= u.id %>"><%= u.role === 'tradie' && u.business_name ? u.business_name : u.name %></a><% if (u.role === 'tradie' && u.business_name) { %><br><span class="small muted"><%= u.name %></span><% } else if (u.company) { %><br><span class="small muted"><%= u.company %></span><% } %></td>
+          <td class="small"><%= u.role === 'admin' ? 'Staff' : u.role === 'tradie' ? 'Tradie' : 'Customer' %><% if (u.profile_status) { %> <span class="tag <%= u.profile_status %>"><%= u.profile_status %></span><% } %><% if (u.suspended_at) { %> <span class="tag rejected">suspended</span><% } %></td>
+          <td class="small"><%= u.email %><% if (!u.email_verified_at) { %> <span class="muted">(not confirmed)</span><% } %></td>
+          <td class="small muted"><%= ago(u.created_at) %></td>
+          <td><a class="btn ghost small" href="/admin/users/<%= u.id %>">Manage</a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<%- include('../partials/dash-end') %>
