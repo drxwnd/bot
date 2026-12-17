@@ -21,8 +21,9 @@ your site, and answer comments.
 > - The customer pays into the site before you start, so the money's there.
 > - You get paid when the job's signed off. We take 4% (min $15) of jobs you actually win.
 >
-> We check ABN, licence and insurance before anyone can quote. I'm after the first 20 or so tradies:
-> tilers, plumbers, sparkies, handymen, painters and air con, especially north and east metro.
+> We check licence and insurance before anyone can quote (ABN too, for a Verified badge). The first 20
+> tradies we approve get Pro free for a month: first look at bigger jobs and top spot in the listings.
+> I'm after tilers, plumbers, sparkies, handymen, painters and air con, especially north and east metro.
 > Happy to answer anything, and keen to hear what would make you actually use it.
 
 ## 2. Customers (only once there are tradies covering the area you name)
