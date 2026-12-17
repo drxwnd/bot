@@ -51,4 +51,15 @@ function limit(name, max, windowMs, onLimit) {
   };
 }
 
-module.exports = { hit, clear, limit, ipKey };
+// For pages that call Stripe: any method, counted per logged-in person (or IP when logged out), so one
+// account can't use up the site's shared Stripe request budget that every checkout and payout needs.
+function perUser(name, max, windowMs) {
+  return (req, res, next) => {
+    const who = req.user ? `u${req.user.id}` : ipKey(req.ip);
+    if (hit(`${name}|${who}`, max, windowMs)) return next();
+    require('./security').record(req, 'rate_limited', name);
+    res.status(429).render('pages/error', { title: 'Slow down', message: 'Too many tries in a short time. Wait a few minutes and try again.' });
+  };
+}
+
+module.exports = { hit, clear, limit, perUser, ipKey };

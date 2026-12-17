@@ -354,7 +354,8 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
 
 // ---- Payouts ----
 
-router.get('/dashboard/payouts', requireRole('tradie'), requireCan('payouts'), async (req, res, next) => {
+const stripeLimit = require('../ratelimit').perUser('stripe-payouts', 20, 10 * 60 * 1000);
+router.get('/dashboard/payouts', requireRole('tradie'), requireCan('payouts'), stripeLimit, async (req, res, next) => {
   const profile = req.user.profile;
   if (!profile) return res.redirect('/dashboard/profile');
   try {
@@ -382,11 +383,11 @@ async function startOnboarding(req, res, next) {
     next(err);
   }
 }
-router.post('/dashboard/payouts/start', requireRole('tradie'), requireCan('payouts'), startOnboarding);
+router.post('/dashboard/payouts/start', requireRole('tradie'), requireCan('payouts'), stripeLimit, startOnboarding);
 // Stripe sends people back here if an onboarding link expires.
-router.get('/dashboard/payouts/start', requireRole('tradie'), requireCan('payouts'), startOnboarding);
+router.get('/dashboard/payouts/start', requireRole('tradie'), requireCan('payouts'), stripeLimit, startOnboarding);
 
-router.post('/dashboard/payouts/stripe', requireRole('tradie'), requireCan('payouts'), async (req, res, next) => {
+router.post('/dashboard/payouts/stripe', requireRole('tradie'), requireCan('payouts'), stripeLimit, async (req, res, next) => {
   try {
     const url = await payments.payoutDashboardLink(req.user.profile || {});
     res.redirect(303, url || '/dashboard/payouts');

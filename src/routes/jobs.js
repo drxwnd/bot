@@ -648,7 +648,13 @@ router.post('/jobs/:id/pay', requireLogin, loadJob, ownsJob, requireJobAction('p
 
 router.get('/jobs/:id/paid', requireLogin, loadJob, ownsJob, async (req, res, next) => {
   try {
-    if (req.query.session_id) await payments.confirmCheckoutSession(String(req.query.session_id));
+    // Only the checkout page we made for this job is looked up at Stripe, so made-up ids can't be used
+    // to spend the site's Stripe request budget. The webhook confirms payments either way.
+    const payment = payments.paymentForJob(req.job.id);
+    const sessionId = String(req.query.session_id || '');
+    if (sessionId && payment && payment.status === 'pending' && payment.stripe_session_id === sessionId) {
+      await payments.confirmCheckoutSession(sessionId);
+    }
     res.redirect(`/jobs/${req.job.id}?paid=1`);
   } catch (err) {
     next(err);

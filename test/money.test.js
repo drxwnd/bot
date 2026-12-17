@@ -54,7 +54,14 @@ function fakeStripe() {
         return t;
       },
       list: async ({ transfer_group }) => ({ data: s.transfers.filter((t) => t.transfer_group === transfer_group) }),
+      createReversal: async (id) => {
+        const t = s.transfers.find((x) => x.id === id);
+        t.reversed = true;
+        return { id: `trr_${id}` };
+      },
     },
+    accounts: { create: async () => { s.accounts = (s.accounts || 0) + 1; await new Promise((r) => setTimeout(r, 20)); return { id: `acct_new_${s.accounts}` }; } },
+    accountLinks: { create: async ({ account }) => ({ url: `https://connect.test/${account}` }) },
     refunds: {
       create: async (params) => {
         const r = { id: `re_${s.refunds.length + 1}`, status: 'succeeded', ...params };
@@ -195,6 +202,90 @@ test('U21: a checkout whose payment failed afterwards gets a new card-only check
   } finally {
     payments.useStripe(null);
   }
+});
+
+test('a refund or dispute arriving while the payout is going through: not paid out, and the transfer is taken back', async () => {
+  const s = fakeStripe();
+  payments.useStripe(s.api);
+  try {
+    for (const what of ['dispute', 'refund']) {
+      const p = heldPayment();
+      const make = s.api.transfers.create;
+      s.api.transfers.create = async (params) => {
+        if (what === 'dispute') payments.disputeOpened({ charge: `ch_${p.jobId}` });
+        else payments.refundedInStripe({ id: `ch_${p.jobId}`, payment_intent: `pi_${p.jobId}`, amount_refunded: 10000 });
+        return make(params);
+      };
+      await assert.rejects(payments.release(p.get(), TRADIE), /wasn't paid out/);
+      s.api.transfers.create = make;
+      assert.notStrictEqual(p.get().status, 'released');
+      assert.strictEqual(s.transfers.at(-1).reversed, true);
+    }
+  } finally {
+    payments.useStripe(null);
+  }
+});
+
+test('a card inquiry that closes without a chargeback lets the payout go out again', async () => {
+  const s = fakeStripe();
+  payments.useStripe(s.api);
+  try {
+    const p = heldPayment();
+    payments.disputeOpened({ charge: `ch_${p.jobId}` });
+    await assert.rejects(payments.release(p.get(), TRADIE), /card dispute/);
+    payments.disputeClosed({ charge: `ch_${p.jobId}`, status: 'warning_closed' });
+    assert.strictEqual(p.get().disputed, 0);
+    await payments.release(p.get(), TRADIE);
+    assert.strictEqual(p.get().status, 'released');
+  } finally {
+    payments.useStripe(null);
+  }
+});
+
+test('a late payment confirmation checks whether the charge was already refunded or disputed', async () => {
+  const s = fakeStripe();
+  payments.useStripe(s.api);
+  try {
+    const session = (p, charge) => {
+      db.prepare("UPDATE payments SET status = 'pending', stripe_charge_id = NULL, stripe_payment_intent = NULL WHERE id = ?").run(p.id);
+      db.prepare("UPDATE jobs SET status = 'awarded' WHERE id = ?").run(p.jobId);
+      s.intents[`pi_late_${p.id}`] = { id: `pi_late_${p.id}`, latest_charge: { id: `ch_late_${p.id}`, payment_intent: `pi_late_${p.id}`, ...charge } };
+      return { id: 'cs_late', payment_status: 'paid', payment_intent: `pi_late_${p.id}`, amount_total: 20400, metadata: { payment_id: String(p.id) } };
+    };
+    const refunded = heldPayment();
+    assert.strictEqual(await payments.confirmCheckoutSession(session(refunded, { amount_refunded: 20000, disputed: false })), false);
+    assert.strictEqual(refunded.get().status, 'pending');
+    const disputed = heldPayment();
+    assert.strictEqual(await payments.confirmCheckoutSession(session(disputed, { amount_refunded: 0, disputed: true })), true);
+    assert.strictEqual(disputed.get().status, 'held');
+    assert.strictEqual(disputed.get().disputed, 1);
+  } finally {
+    payments.useStripe(null);
+  }
+});
+
+test('double-clicking "Set up payouts" makes one Stripe account, not two', async () => {
+  const s = fakeStripe();
+  payments.useStripe(s.api);
+  try {
+    const id = Number(db.prepare("INSERT INTO users (email, password_hash, name, role) VALUES ('payouts2@test.local', '!', 'T', 'tradie')").run().lastInsertRowid);
+    db.prepare("INSERT INTO tradie_profiles (user_id, business_name, abn, trades, regions, sectors) VALUES (?, 'B', '', 'tiling', 'central', 'housing')").run(id);
+    const user = { id, email: 'payouts2@test.local' };
+    const profile = one('SELECT * FROM tradie_profiles WHERE user_id = ?', id);
+    const [a, b] = await Promise.all([payments.onboardingLink(user, profile), payments.onboardingLink(user, profile)]);
+    assert.strictEqual(a, b);
+    assert.strictEqual(s.accounts, 1);
+  } finally {
+    payments.useStripe(null);
+  }
+});
+
+test('a refund emails the tradie that the job is off', async () => {
+  const p = heldPayment();
+  await payments.refund(p.get());
+  await mailer.flush();
+  const tradieEmail = one('SELECT u.email FROM quotes q JOIN users u ON u.id = q.tradie_id WHERE q.id = ?', p.quoteId).email;
+  assert.ok(mailer.outbox.some((m) => m.to === tradieEmail && m.kind === 'refunded_tradie'));
 });
 
 // ---- The site, with payments simulated ----

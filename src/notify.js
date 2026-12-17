@@ -169,6 +169,10 @@ function refunded(jobId) {
   const job = q.job.get(jobId);
   const payment = q.payment.get(jobId);
   send(q.user.get(job.customer_id), 'refunded', E.refunded(null, job, payment));
+  // The tradie was told "you're good to go" when it was paid, so they need to know it's off.
+  const quote = payment && q.quote.get(payment.quote_id);
+  const tradie = quote && q.user.get(quote.tradie_id);
+  if (tradie) send(tradie, 'refunded_tradie', E.refundedTradie(tradie, job));
 }
 
 function tradieReviewed(tradieId, status) {

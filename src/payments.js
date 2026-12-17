@@ -31,7 +31,7 @@ const q = {
     WHERE id = ? AND status = 'pending'`),
   markReleased: db.prepare(`
     UPDATE payments SET status = 'released', released_at = datetime('now'), transfer_id = ?, pending_action = NULL, pending_action_at = NULL
-    WHERE id = ? AND status = 'held'`),
+    WHERE id = ? AND status = 'held' AND disputed = 0 AND COALESCE(refunded_cents, 0) = 0`),
   markRefunded: db.prepare(`
     UPDATE payments SET status = 'refunded', refunded_cents = ?, pending_action = NULL, pending_action_at = NULL
     WHERE id = ? AND status = 'held'`),
@@ -58,7 +58,18 @@ const q = {
 
 // ---- Tradie payouts (Stripe Connect Express) ----
 
-async function onboardingLink(user, profile) {
+// Double-clicking "Set up payouts" sends two requests. Each would make its own Stripe account and the
+// last one saved would win, leaving the tradie finishing set-up on an account we don't use.
+const onboarding = new Map();
+function onboardingLink(user, profile) {
+  if (onboarding.has(user.id)) return onboarding.get(user.id);
+  const started = doOnboardingLink(user, profile).finally(() => onboarding.delete(user.id));
+  onboarding.set(user.id, started);
+  return started;
+}
+
+async function doOnboardingLink(user, profile) {
+  profile = q.profile.get(user.id) || profile;
   if (!stripe) {
     if (!simulated) throw new Error('Payments are not configured');
     q.setStripeAccount.run('acct_simulated_' + user.id, user.id);
@@ -78,7 +89,7 @@ async function onboardingLink(user, profile) {
         product_description: 'Building, repair and maintenance work in Western Australia',
       },
       metadata: { user_id: String(user.id) },
-    });
+    }, { idempotencyKey: `acct-${user.id}` });
     accountId = account.id;
     q.setStripeAccount.run(accountId, user.id);
   }
@@ -233,8 +244,20 @@ async function confirmCheckoutSession(sessionOrId) {
     return false;
   }
 
-  const pi = await stripe.paymentIntents.retrieve(session.payment_intent);
-  if (markHeld(paymentId, pi.id, pi.latest_charge)) return true;
+  const pi = await stripe.paymentIntents.retrieve(session.payment_intent, { expand: ['latest_charge'] });
+  const charge = pi.latest_charge && typeof pi.latest_charge === 'object' ? pi.latest_charge : null;
+  const chargeId = charge ? charge.id : pi.latest_charge;
+  // A refund or dispute can reach us before the payment itself is confirmed (a late webhook retry);
+  // those events found no payment then. Go by the charge as it is now.
+  if (charge && payment.status === 'pending' && (charge.amount_refunded || 0) >= payment.amount_cents) {
+    notify.adminAlert(`Checkout ${session.id} for payment ${paymentId} (job ${payment.job_id}) was paid, but the charge had already been refunded in Stripe, so it wasn't marked paid. Check it in Stripe.`);
+    return false;
+  }
+  if (markHeld(paymentId, pi.id, chargeId)) {
+    if (charge && charge.disputed) disputeOpened({ charge: charge.id, payment_intent: pi.id });
+    if (charge && charge.amount_refunded > 0) refundedInStripe(charge);
+    return true;
+  }
   // Read it again: another confirmation may have marked it paid while we waited on Stripe.
   const now = q.paymentById.get(paymentId);
   if (now.stripe_payment_intent && now.stripe_payment_intent !== pi.id) await refundDuplicate(now, pi, session);
@@ -289,12 +312,28 @@ async function refundedSoFar(payment) {
   return list.data.filter((r) => r.status === 'succeeded' || r.status === 'pending').reduce((sum, r) => sum + r.amount, 0);
 }
 
-function finishRelease(payment, transferId) {
+// `fresh`: the transfer was made just now by this release, so we can still take it back.
+async function finishRelease(payment, transferId, { fresh = false } = {}) {
   if (q.markReleased.run(transferId, payment.id).changes) {
     q.jobCompleted.run(payment.job_id);
     // A sign-off that waited out the hold already asked the customer for a review.
     notify.paymentReleased(payment.job_id, { askForReview: !payment.release_requested_at });
+    return;
   }
+  // A refund or card dispute arrived from Stripe while the transfer was going through.
+  const now = q.paymentById.get(payment.id);
+  if (!now || now.status === 'released' || !stripe || !transferId || String(transferId).endsWith('simulated')) return;
+  let reversed = false;
+  if (fresh) {
+    try {
+      await stripe.transfers.createReversal(transferId, {}, { idempotencyKey: `reverse-${transferId}` });
+      reversed = true;
+    } catch (err) {
+      console.error(`Reversing transfer ${transferId} failed:`, err);
+    }
+  }
+  notify.adminAlert(`Payment ${payment.id} (job ${payment.job_id}) was paid out to the tradie (transfer ${transferId}) at the same moment it was ${now.disputed ? 'disputed by the card holder' : 'refunded in Stripe'}. ${reversed ? 'The transfer has been reversed automatically; check it in Stripe.' : 'Reverse the transfer to the tradie in Stripe.'}`);
+  throw new Error(`This payment was ${now.disputed ? 'disputed' : 'refunded'} while it was being released, so it wasn't paid out. We've been told and will sort it out.`);
 }
 
 // ---- The hold after payment ----
@@ -363,7 +402,7 @@ async function checkOtherAction(payment, wanted) {
   if (payment.pending_action === 'release') {
     const transfer = await transferFor(payment);
     if (transfer) {
-      finishRelease(payment, transfer.id);
+      await finishRelease(payment, transfer.id);
       throw new Error('This payment has already been paid out to the tradie, so it can no longer be refunded here.');
     }
   } else {
@@ -416,7 +455,7 @@ async function doRelease(payment, tradieProfile) {
     failedAtStripe(payment, 'release', err);
     throw err;
   }
-  finishRelease(payment, transfer.id);
+  await finishRelease(payment, transfer.id, { fresh: true });
 }
 
 async function doRefund(payment, full = false) {
@@ -460,7 +499,11 @@ function disputeOpened(dispute) {
 function disputeClosed(dispute) {
   const payment = paymentForStripe(dispute.charge, dispute.payment_intent);
   if (!payment) return;
-  if (dispute.status === 'won') db.prepare('UPDATE payments SET disputed = 0 WHERE id = ?').run(payment.id);
+  // Won, or an inquiry the bank closed without a chargeback: no money was taken, so it can go out again.
+  if (['won', 'warning_closed'].includes(dispute.status)) {
+    db.prepare('UPDATE payments SET disputed = 0 WHERE id = ?').run(payment.id);
+    notify.adminAlert(`The card ${dispute.status === 'won' ? 'dispute' : 'inquiry'} on payment ${payment.id} (job ${payment.job_id}) closed in our favour (${dispute.status}). Nothing was taken back, and it can be released as normal.`);
+  }
   // Lost: the bank has already taken the money back. It stays blocked from release, and if it was
   // already paid out, the tradie's transfer needs reversing in Stripe.
   else notify.adminAlert(`The card dispute on payment ${payment.id} (job ${payment.job_id}) closed as "${dispute.status}". The customer's bank has taken the money back. ${payment.status === 'released' ? 'It was already paid out, so reverse the transfer to the tradie in Stripe.' : "Don't release or refund it; mark the job sorted with the customer and tradie."}`);

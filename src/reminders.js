@@ -138,6 +138,9 @@ function safeRun() {
   try {
     // Review signals and device logs are kept 12 months.
     require('./reviewguard').prune();
+    // Copies of emails we sent: the words are cleared after 12 months. Who, when and the subject stay,
+    // for disputes and tax records.
+    db.prepare("UPDATE emails SET body_text = '' WHERE body_text != '' AND created_at < datetime('now', '-12 months')").run();
   } catch (err) {
     console.error('Pruning review signals failed:', err);
   }

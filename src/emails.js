@@ -255,6 +255,17 @@ const T = {
       button: { label: 'Post another job', href: url('/jobs/new') },
     }),
 
+  refundedTradie: (tradie, job) =>
+    layout({
+      subject: `Job cancelled: ${job.title}`,
+      heading: 'This job has been cancelled',
+      lines: [
+        `The customer's payment for "${job.title}" has been refunded, so the job is off and nothing will be paid out for it.`,
+        "Please don't start (or carry on with) any work on it. If you've already bought materials or done work, reply to this email and we'll help sort it out with the customer.",
+      ],
+      button: { label: 'Find more jobs', href: url('/jobs') },
+    }),
+
   tradieApproved: (tradie, business, profile = null) =>
     layout({
       subject: `${business} is approved. Start quoting.`,
