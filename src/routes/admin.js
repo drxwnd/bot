@@ -399,6 +399,7 @@ router.post('/tradies/:id/:action', (req, res, next) => {
   if (status === 'approved') db.prepare("UPDATE tradie_profiles SET abn_checked = NULLIF(abn, ''), reject_reason = NULL, rejected_at = NULL WHERE user_id = ?").run(id);
   else db.prepare("UPDATE tradie_profiles SET reject_reason = ?, rejected_at = datetime('now') WHERE user_id = ?").run(reason, id);
   if (q.setStatus.run(status, status, id).changes) {
+    if (status === 'approved') require('../pro').foundingPerk(id);
     notify.tradieReviewed(id, status);
     // Their public profile appears (approved) or goes away (rejected).
     indexnow.submit(`/tradies/${id}`);

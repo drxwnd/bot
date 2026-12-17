@@ -5201,3 +5201,18 @@ tr.sec-blocked td {
 .danger-text {
   color: var(--bad);
 }
+
+/* For tradies: the founding Pro offer under the intro. */
+.founding-note,
+.banner-inner .founding-note {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  border-radius: 4px;
+  max-width: 34rem;
+}
+.banner-inner .founding-note strong {
+  color: #fff;
+}

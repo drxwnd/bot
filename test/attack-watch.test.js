@@ -203,3 +203,31 @@ test('admin account controls: find, edit, reset, suspend and restore, with a his
   const cust = await login(makeUser('customer').email);
   assert.notStrictEqual((await cust.get(`/admin/users/${c.id}`)).status, 200);
 });
+
+test('founding tradies: approval gives the first ones a free Pro month, once, and the email says so', async () => {
+  db.exec('DELETE FROM security_events; DELETE FROM blocked_ips');
+  const config = require('../src/config');
+  const mailer = require('../src/mailer');
+  const a = await login(makeUser('admin', 'Boss Four').email);
+  const t = makeUser('tradie', 'Fran Founder');
+  db.prepare("UPDATE users SET email_verified_at = datetime('now') WHERE id = ?").run(t.id);
+  db.prepare("INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status, insurance_expiry) VALUES (?, 'Fran Fencing', '', 'housing', 'fencing', 'northern', 'pending', '2030-01-01')").run(t.id);
+  await a.get('/admin/tradies');
+  await a.post(`/admin/tradies/${t.id}/approve`);
+  const p = one('SELECT * FROM tradie_profiles WHERE user_id = ?', t.id);
+  assert.strictEqual(p.status, 'approved');
+  assert.ok(p.founding_pro_at);
+  assert.ok(require('../src/pro').isPro(t.id));
+  await mailer.flush();
+  assert.ok(mailer.outbox.some((m) => m.to === t.email && /Pro free until/.test(m.text || m.body_text || '')));
+  // Not given twice, and not once the places are gone.
+  assert.strictEqual(require('../src/pro').foundingPerk(t.id), false);
+  const was = config.foundingTradies;
+  config.foundingTradies = 0;
+  const u = makeUser('tradie');
+  db.prepare("INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status) VALUES (?, 'X', '', 'housing', 'fencing', 'northern', 'pending')").run(u.id);
+  assert.strictEqual(require('../src/pro').foundingPerk(u.id), false);
+  config.foundingTradies = was;
+  const page = await browser().get('/for-tradies');
+  assert.match(page.text, /Founding tradies/);
+});

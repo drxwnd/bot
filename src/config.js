@@ -59,6 +59,9 @@ const config = {
   // Tradebench Pro, a monthly membership for tradies (0 turns it off): first look at bigger jobs, shown
   // first to customers (labelled Featured), and customers can invite them to quote.
   proMonthlyCents: Math.round(Number(process.env.PRO_MONTHLY_DOLLARS ?? 49) * 100),
+  // The first FOUNDING_TRADIES approved tradies get Pro free for FOUNDING_PRO_DAYS. 0 turns it off.
+  foundingTradies: Number(process.env.FOUNDING_TRADIES ?? 20),
+  foundingProDays: Number(process.env.FOUNDING_PRO_DAYS ?? 30),
   // How long Pro members have bigger jobs to themselves before everyone else is told about them.
   earlyAccessHours: Number(process.env.EARLY_ACCESS_HOURS ?? 3),
   // Boost: a one-off payment by a customer to pin their job to the top and alert tradies again (0 = off).

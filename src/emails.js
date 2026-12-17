@@ -272,6 +272,9 @@ const T = {
       heading: "You're approved",
       lines: [
         `We've checked your ${profile && profile.abn ? 'ABN and insurance' : 'insurance'}, and ${business} can now quote on jobs. We'll email you when a job comes up that matches your trades and areas.`,
+        ...(profile && profile.founding_pro_at
+          ? [`As one of our first tradies, you've got Pro free until ${perthDate(`${String(profile.pro_until).replace(' ', 'T')}Z`)}: a first look at bigger jobs before anyone else, and you're shown first (marked Featured) when customers look for tradies. Nothing to pay, and it just ends; it won't roll into a paid plan.`]
+          : []),
         "One more step so you get paid without delay: connect your bank through Stripe. It takes about 5 minutes.",
       ],
       button: { label: 'Set up payouts', href: url('/dashboard/payouts') },

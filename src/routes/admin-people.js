@@ -274,6 +274,7 @@ router.post('/users/:id/business', loadPerson, mayChange, (req, res) => {
     flash(req, 'info', 'Nothing changed.');
     return res.redirect(back);
   }
+  if (status === 'approved' && before.status !== 'approved' && require('../pro').foundingPerk(p.id)) log(req, 'Gave the free founding Pro month');
   if (status !== before.status && status !== 'pending') notify.tradieReviewed(p.id, status);
   log(req, 'Changed business profile', changes.join(', '));
   flash(req, 'success', `Saved${status !== before.status ? ` and emailed them that they're ${status}` : ''}.`);

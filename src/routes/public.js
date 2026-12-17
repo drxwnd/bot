@@ -143,6 +143,8 @@ router.get('/for-tradies', (req, res) => {
     description: `Free for tradies to join and quote on jobs across WA. No lead fees. We take ${feeLabel} only when you win the job and get paid.`,
     jsonld: [seo.faqPage(TRADIE_FAQS)],
     faqs: TRADIE_FAQS,
+    foundingLeft: require('../pro').foundingLeft(),
+    foundingProDays: config.foundingProDays,
   });
 });
 

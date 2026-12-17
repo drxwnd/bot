@@ -222,7 +222,23 @@ function start() {
   every.unref();
 }
 
+// The first few approved tradies get Pro free for a while, to give early tradies a reason to join.
+// Given once, on approval, and only if they don't already have Pro running.
+const founding = {
+  used: db.prepare('SELECT COUNT(*) AS n FROM tradie_profiles WHERE founding_pro_at IS NOT NULL'),
+  give: db.prepare(`UPDATE tradie_profiles SET founding_pro_at = datetime('now'),
+    pro_until = datetime('now', '+' || ? || ' days') WHERE user_id = ? AND founding_pro_at IS NULL
+    AND (pro_until IS NULL OR pro_until < datetime('now'))`),
+};
+const foundingLeft = () => Math.max(0, config.foundingTradies - founding.used.get().n);
+function foundingPerk(userId) {
+  if (!config.foundingProDays || foundingLeft() <= 0) return false;
+  return founding.give.run(config.foundingProDays, userId).changes > 0;
+}
+
 module.exports = {
+  foundingLeft,
+  foundingPerk,
   proSql,
   isPro,
   isBigJob,

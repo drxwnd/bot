@@ -387,6 +387,8 @@ addColumn('users', 'totp_last_step', 'INTEGER');
 // Suspended by an admin (src/routes/admin-people.js): can't log in until restored.
 addColumn('users', 'suspended_at', 'TEXT');
 addColumn('users', 'suspended_reason', 'TEXT');
+// When a tradie got the free founding Pro month (src/pro.js foundingPerk).
+addColumn('tradie_profiles', 'founding_pro_at', 'TEXT');
 db.exec(`
 CREATE TABLE IF NOT EXISTS email_verifications (
   token_hash TEXT PRIMARY KEY,
