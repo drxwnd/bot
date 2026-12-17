@@ -31,7 +31,7 @@ const recentJobs = db.prepare(`
 
 const counts = db.prepare(`
   SELECT
-    (SELECT COUNT(*) FROM tradie_profiles WHERE status = 'approved') AS tradies,
+    (SELECT COUNT(*) FROM tradie_profiles WHERE status = 'approved' AND user_id NOT IN (SELECT id FROM users WHERE suspended_at IS NOT NULL)) AS tradies,
     (SELECT COUNT(*) FROM jobs WHERE status = 'open') AS open_jobs`);
 
 router.get('/', (req, res) => {
@@ -161,7 +161,7 @@ router.get('/privacy', (req, res) =>
 const tradieById = db.prepare(`
   SELECT u.id, u.name, u.created_at, u.email_verified_at, p.*
   FROM users u JOIN tradie_profiles p ON p.user_id = u.id
-  WHERE u.id = ? AND p.status = 'approved'`);
+  WHERE u.id = ? AND p.status = 'approved' AND u.suspended_at IS NULL`);
 // Approved reviews only: of Tradebench jobs, and of outside work (sent from the tradie's review link).
 const reviewsFor = db.prepare(`
   SELECT 0 AS outside, r.rating, r.comment, r.created_at, r.reply, u.name AS customer_name, j.title, j.suburb, NULL AS work_when

@@ -75,7 +75,7 @@ const q = {
   // Approved tradies who'd be told about a job like this one (see notify.jobPosted).
   tradiesFor: db.prepare(`
     SELECT COUNT(*) AS n FROM tradie_profiles
-    WHERE status = 'approved'
+    WHERE status = 'approved' AND user_id NOT IN (SELECT id FROM users WHERE suspended_at IS NOT NULL)
       AND (',' || trades || ',') LIKE ('%,' || @trade || ',%')
       AND (',' || regions || ',') LIKE ('%,' || @region || ',%')
       AND (',' || sectors || ',') LIKE ('%,' || @sector || ',%')`),
@@ -94,7 +94,7 @@ const q = {
       (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = u.id) AS review_count,
       (SELECT invited FROM job_alerts WHERE job_id = @job AND tradie_id = u.id) AS invited
     FROM tradie_profiles p JOIN users u ON u.id = p.user_id
-    WHERE p.status = 'approved' AND u.id != @customer
+    WHERE p.status = 'approved' AND u.suspended_at IS NULL AND u.id != @customer
       AND (',' || p.trades || ',') LIKE ('%,' || @trade || ',%')
       AND (',' || p.regions || ',') LIKE ('%,' || @region || ',%')
       AND (',' || p.sectors || ',') LIKE ('%,' || @sector || ',%')

@@ -30,7 +30,7 @@ const q = {
       (SELECT ROUND(AVG(rating), 1) FROM public_ratings WHERE tradie_id = u.id) AS rating,
       (SELECT COUNT(*) FROM public_ratings WHERE tradie_id = u.id) AS review_count
     FROM tradie_profiles p JOIN users u ON u.id = p.user_id
-    WHERE p.status = 'approved'
+    WHERE p.status = 'approved' AND u.suspended_at IS NULL
       AND (@trade IS NULL OR (',' || p.trades || ',') LIKE ('%,' || @trade || ',%'))
       AND (@region IS NULL OR (',' || p.regions || ',') LIKE ('%,' || @region || ',%'))
     ORDER BY pro DESC, review_count DESC, p.approved_at ASC LIMIT 12`),
@@ -41,7 +41,7 @@ const q = {
     SELECT j.trade, j.region FROM payments p JOIN jobs j ON j.id = p.job_id
     WHERE p.status IN ('held', 'released') AND p.paid_at > datetime('now', '-12 months')
     GROUP BY j.trade, j.region HAVING COUNT(*) >= @min`),
-  tradieAreas: db.prepare(`SELECT trades, regions FROM tradie_profiles WHERE status = 'approved'`),
+  tradieAreas: db.prepare(`SELECT trades, regions FROM tradie_profiles WHERE status = 'approved' AND user_id NOT IN (SELECT id FROM users WHERE suspended_at IS NOT NULL)`),
   openJobs: db.prepare(`SELECT id, sector, trade, region, quick, created_at FROM jobs WHERE status = 'open' ORDER BY created_at DESC LIMIT 5000`),
   // What customers actually paid for this kind of job in the last year (the quote, not our fees).
   paidPrices: db.prepare(`
@@ -52,7 +52,7 @@ const q = {
   profiles: db.prepare(`
     SELECT u.id, p.trades, p.regions, COALESCE(MAX(r.created_at), p.approved_at) AS updated
     FROM tradie_profiles p JOIN users u ON u.id = p.user_id LEFT JOIN reviews r ON r.tradie_id = u.id AND r.status = 'approved'
-    WHERE p.status = 'approved' GROUP BY u.id`),
+    WHERE p.status = 'approved' AND u.suspended_at IS NULL GROUP BY u.id`),
 };
 
 function activeComboSet() {

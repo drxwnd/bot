@@ -54,7 +54,7 @@ const q = {
       AND NOT EXISTS (SELECT 1 FROM team_members m WHERE m.user_id = u.id)`),
   noPayouts: db.prepare(`
     SELECT u.* FROM users u JOIN tradie_profiles p ON p.user_id = u.id
-    WHERE p.status = 'approved' AND p.payouts_enabled = 0 AND u.email_alerts = 1
+    WHERE p.status = 'approved' AND p.payouts_enabled = 0 AND u.email_alerts = 1 AND u.suspended_at IS NULL
       AND p.approved_at <= datetime('now', '-2 days')`),
   user: db.prepare('SELECT * FROM users WHERE id = ?'),
   job: db.prepare('SELECT * FROM jobs WHERE id = ?'),

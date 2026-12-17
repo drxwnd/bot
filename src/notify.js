@@ -20,7 +20,7 @@ const q = {
   // Approved tradies who cover the job's trade, area and sector, and haven't turned alerts off.
   matching: db.prepare(`
     SELECT u.*, p.pro_until FROM tradie_profiles p JOIN users u ON u.id = p.user_id
-    WHERE p.status = 'approved' AND u.email_alerts = 1
+    WHERE p.status = 'approved' AND u.email_alerts = 1 AND u.suspended_at IS NULL
       AND (',' || p.trades || ',') LIKE ('%,' || @trade || ',%')
       AND (',' || p.regions || ',') LIKE ('%,' || @region || ',%')
       AND (',' || p.sectors || ',') LIKE ('%,' || @sector || ',%')

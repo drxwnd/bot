@@ -24,7 +24,7 @@ const whenName = Object.fromEntries(WHEN);
 const q = {
   byCode: db.prepare(`
     SELECT u.id, p.business_name, p.logo, p.review_code FROM tradie_profiles p JOIN users u ON u.id = p.user_id
-    WHERE p.review_code = ? AND p.status = 'approved'`),
+    WHERE p.review_code = ? AND p.status = 'approved' AND u.suspended_at IS NULL`),
   setCode: db.prepare('UPDATE tradie_profiles SET review_code = ? WHERE user_id = ? AND review_code IS NULL'),
   code: db.prepare('SELECT review_code FROM tradie_profiles WHERE user_id = ?'),
   insert: db.prepare(`

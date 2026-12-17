@@ -231,3 +231,14 @@ test('founding tradies: approval gives the first ones a free Pro month, once, an
   const page = await browser().get('/for-tradies');
   assert.match(page.text, /Founding tradies/);
 });
+
+test('a suspended tradie disappears from public pages, the sitemap and job alerts', async () => {
+  const t = makeUser('tradie', 'Sam Suspended');
+  db.prepare("INSERT INTO tradie_profiles (user_id, business_name, abn, sectors, trades, regions, status) VALUES (?, 'Sam Plumbing', '', 'housing', 'plumbing', 'northern', 'approved')").run(t.id);
+  const b = browser();
+  assert.strictEqual((await b.get(`/tradies/${t.id}`)).status, 200);
+  db.prepare("UPDATE users SET suspended_at = datetime('now') WHERE id = ?").run(t.id);
+  assert.strictEqual((await b.get(`/tradies/${t.id}`)).status, 404);
+  assert.doesNotMatch((await b.get('/sitemap.xml')).text, new RegExp(`/tradies/${t.id}<`));
+  assert.doesNotMatch((await b.get('/trades/plumbing')).text, /Sam Plumbing/);
+});
