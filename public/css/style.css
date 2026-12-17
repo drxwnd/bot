@@ -5216,3 +5216,8 @@ tr.sec-blocked td {
 .banner-inner .founding-note strong {
   color: #fff;
 }
+
+/* The ABN register's answer under the ABN box on the admin person page. */
+.abn-record { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; border-left: 3px solid; line-height: 1.5; }
+.abn-record.good { background: var(--ok-bg); border-color: var(--ok); }
+.abn-record.bad { background: #fbeeee; border-color: #b3261e; }

@@ -37,6 +37,7 @@
     <dl class="kv">
       <dt>Email</dt><dd><%= person.email_verified_at ? `Confirmed ${ago(person.email_verified_at)}` : 'Not confirmed' %></dd>
       <dt>Two-step login</dt><dd><%= twoStepOn ? 'On' : 'Off' %></dd>
+      <% if (person.role !== 'admin') { %><dt>Account type</dt><dd><%= isTradie ? 'Tradie' : 'Customer' %></dd><% } %>
     </dl>
     <% if (mayChange) { %>
       <div class="person-actions">
@@ -48,7 +49,9 @@
         <% act('log-out', 'Log out everywhere', 'Log them out on every device?'); %>
         <% if (twoStepOn) act('two-step-off', 'Turn off two-step login', "Turn off their two-step login? Only do this once you're sure it's really them asking (they lost their phone)."); %>
         <% if (person.suspended_at) act('restore', 'Restore account', 'Let them log in again?', 'btn small'); %>
+        <% if (!roleBlock) { isTradie ? act('make-customer', 'Make them a customer', `Switch ${person.name} to a customer account? They'll be logged out.`) : act('make-tradie', 'Make them a tradie', `Switch ${person.name} to a tradie account? They'll be logged out, and you can fill in their business profile here.`); } %>
       </div>
+      <% if (roleBlock) { %><p class="small muted" style="margin:10px 0 0">Account type: <%= roleBlock %></p><% } %>
       <% if (!person.suspended_at) { %>
         <details class="reject-box" style="margin-top:14px">
           <summary class="btn ghost small danger-text">Suspend account</summary>
@@ -64,42 +67,105 @@
   </section>
 </div>
 
-<% if (isTradie && profile) { %>
+<% if (isTradie) { %>
+  <% const pf = profile || { business_name: '', abn: '', trades: '', sectors: 'housing', regions: '', status: 'pending' }; %>
   <section class="card" id="business" style="margin-top:24px">
     <div class="card-head"><h2>Business profile</h2></div>
+    <% if (!profile) { %><p class="notice info">They haven't filled in their business details yet. You can do it for them here (from a call, their website or a business card).</p><% } %>
     <form method="post" action="/admin/users/<%= person.id %>/business">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <fieldset <%= lock %> class="plain-fieldset">
         <div class="row">
-          <div class="field"><label for="b-name">Business name</label><input id="b-name" type="text" name="business_name" value="<%= profile.business_name %>" maxlength="100" required></div>
-          <div class="field"><label for="b-abn">ABN <a class="small" href="https://abr.business.gov.au/ABN/View?abn=<%= profile.abn %>" target="_blank" rel="noopener">look up</a></label><input id="b-abn" type="text" name="abn" value="<%= profile.abn ? formatAbn(profile.abn) : '' %>">
-            <label class="check-row small"><input type="checkbox" name="abn_checked" value="1" <%= profile.abn && profile.abn_checked === profile.abn ? 'checked' : '' %>> <span>ABN checked (gives the Verified badge)</span></label></div>
+          <div class="field"><label for="b-name">Business name</label><input id="b-name" type="text" name="business_name" value="<%= pf.business_name %>" maxlength="100" required></div>
+          <div class="field"><label for="b-abn">ABN <% if (pf.abn) { %><a class="small" href="https://abr.business.gov.au/ABN/View?abn=<%= pf.abn %>" target="_blank" rel="noopener">look up on the ABR</a><% } %></label><input id="b-abn" type="text" name="abn" inputmode="numeric" value="<%= pf.abn ? formatAbn(pf.abn) : '' %>" placeholder="11 digits">
+            <label class="check-row small"><input type="checkbox" name="abn_checked" value="1" <%= pf.abn && pf.abn_checked === pf.abn ? 'checked' : '' %>> <span>ABN checked (gives the Verified badge)</span></label>
+            <% if (abnRecord && abnRecord.error) { %><p class="abn-record bad small"><%= abnRecord.error %></p>
+            <% } else if (abnRecord) { %>
+              <div class="abn-record <%= abnRecord.active ? 'good' : 'bad' %> small">
+                <strong>On the ABN register:</strong> <%= abnRecord.name %> (<%= abnRecord.type %>)<br>
+                <%= abnRecord.active ? 'Active' : abnRecord.status %><% if (abnRecord.since) { %> since <%= abnRecord.since %><% } %> · <%= abnRecord.gst ? `GST registered from ${String(abnRecord.gst).slice(0, 10)}` : 'Not registered for GST' %><% if (abnRecord.state) { %> · <%= abnRecord.state %> <%= abnRecord.postcode %><% } %>
+                <% if (abnRecord.businessNames.length) { %><br>Business names: <%= abnRecord.businessNames.join(', ') %><% } %>
+              </div>
+            <% } else if (pf.abn && !abrOn) { %><p class="hint">Tip: set ABR_GUID and this box shows the ABN register's details by itself.</p><% } %></div>
         </div>
         <span class="label">Trades</span>
-        <div class="checks"><% TRADES.forEach(t => { %><label><input type="checkbox" name="trades" value="<%= t.slug %>" <%= profile.trades.split(',').includes(t.slug) ? 'checked' : '' %>> <%= t.name %></label><% }) %></div>
+        <div class="checks"><% TRADES.forEach(t => { %><label><input type="checkbox" name="trades" value="<%= t.slug %>" <%= pf.trades.split(',').includes(t.slug) ? 'checked' : '' %>> <%= t.name %></label><% }) %></div>
+        <div class="field"><label for="b-other">If "Something else": what trade</label><input id="b-other" type="text" name="other_trade" value="<%= pf.other_trade || '' %>" maxlength="60"></div>
         <span class="label">Kinds of work</span>
-        <div class="checks"><% SECTORS.forEach(s => { %><label><input type="checkbox" name="sectors" value="<%= s.slug %>" <%= String(profile.sectors || '').split(',').includes(s.slug) ? 'checked' : '' %>> <%= s.name %></label><% }) %></div>
+        <div class="checks"><% SECTORS.forEach(s => { %><label><input type="checkbox" name="sectors" value="<%= s.slug %>" <%= String(pf.sectors || '').split(',').includes(s.slug) ? 'checked' : '' %>> <%= s.name %></label><% }) %></div>
         <span class="label">Areas</span>
-        <div class="checks"><% REGIONS.forEach(r => { %><label><input type="checkbox" name="regions" value="<%= r.slug %>" <%= profile.regions.split(',').includes(r.slug) ? 'checked' : '' %>> <%= r.name %></label><% }) %></div>
+        <div class="checks"><% REGIONS.forEach(r => { %><label><input type="checkbox" name="regions" value="<%= r.slug %>" <%= pf.regions.split(',').includes(r.slug) ? 'checked' : '' %>> <%= r.name %></label><% }) %></div>
         <div class="row">
-          <div class="field"><label for="b-insurer">Insurer</label><input id="b-insurer" type="text" name="insurer" value="<%= profile.insurer || '' %>" maxlength="100"></div>
-          <div class="field"><label for="b-exp">Insurance expiry</label><input id="b-exp" name="insurance_expiry" type="date" value="<%= profile.insurance_expiry || '' %>"></div>
-          <div class="field"><label for="b-years">Years trading</label><input id="b-years" type="text" name="years_trading" inputmode="numeric" value="<%= profile.years_trading ?? '' %>" maxlength="2"></div>
+          <div class="field"><label for="b-insurer">Insurer</label><input id="b-insurer" type="text" name="insurer" value="<%= pf.insurer || '' %>" maxlength="100"></div>
+          <div class="field"><label for="b-exp">Insurance expiry</label><input id="b-exp" name="insurance_expiry" type="date" value="<%= pf.insurance_expiry || '' %>"></div>
+          <div class="field"><label for="b-years">Years trading</label><input id="b-years" type="text" name="years_trading" inputmode="numeric" value="<%= pf.years_trading ?? '' %>" maxlength="2"></div>
         </div>
-        <div class="field"><label for="b-bio">About them</label><textarea id="b-bio" name="bio" rows="3" maxlength="1500"><%= profile.bio || '' %></textarea></div>
+        <label class="check-row"><input type="checkbox" name="gst_registered" value="1" <%= pf.gst_registered ? 'checked' : '' %>> <span>Registered for GST (their invoices add GST)</span></label>
+        <div class="field"><label for="b-tickets">Tickets and other qualifications</label><textarea id="b-tickets" name="tickets" rows="2" maxlength="1000"><%= pf.tickets || '' %></textarea></div>
+        <div class="field"><label for="b-bio">About them</label><textarea id="b-bio" name="bio" rows="3" maxlength="1500"><%= pf.bio || '' %></textarea></div>
         <div class="row">
           <div class="field"><label for="b-status">Status</label>
             <select id="b-status" name="status">
-              <% ['pending', 'approved', 'rejected'].forEach(s => { %><option value="<%= s %>" <%= profile.status === s ? 'selected' : '' %>><%= s === 'pending' ? 'Waiting for checks' : s === 'approved' ? 'Approved (can quote)' : 'Turned down' %></option><% }) %>
+              <% ['pending', 'approved', 'rejected'].forEach(s => { %><option value="<%= s %>" <%= pf.status === s ? 'selected' : '' %>><%= s === 'pending' ? 'Waiting for checks' : s === 'approved' ? 'Approved (can quote)' : 'Turned down' %></option><% }) %>
             </select>
             <span class="hint">They're emailed if this changes to approved or turned down.</span></div>
-          <div class="field"><label for="b-reason">If turning down: why (they see this)</label><input id="b-reason" type="text" name="reject_reason" maxlength="300" value="<%= profile.status === 'rejected' ? profile.reject_reason || '' : '' %>"></div>
-          <div class="field"><label for="b-pro">Pro until <span class="hint" style="display:inline">(blank = no Pro)</span></label><input id="b-pro" name="pro_until" type="date" value="<%= profile.pro_until ? profile.pro_until.slice(0, 10) : '' %>">
-            <span class="hint"><%= profile.pro_sub_id ? 'They pay for Pro in Stripe; renewals may change this date.' : 'Give free Pro by setting a date.' %></span></div>
+          <div class="field"><label for="b-reason">If turning down: why (they see this)</label><input id="b-reason" type="text" name="reject_reason" maxlength="300" value="<%= pf.status === 'rejected' ? pf.reject_reason || '' : '' %>"></div>
+          <div class="field"><label for="b-pro">Pro until <span class="hint" style="display:inline">(blank = no Pro)</span></label><input id="b-pro" name="pro_until" type="date" value="<%= pf.pro_until ? pf.pro_until.slice(0, 10) : '' %>">
+            <span class="hint"><%= pf.pro_sub_id ? 'They pay for Pro in Stripe; renewals may change this date.' : 'Give free Pro by setting a date.' %></span></div>
         </div>
-        <button class="btn">Save business profile</button>
+        <button class="btn"><%= profile ? 'Save business profile' : 'Create business profile' %></button>
       </fieldset>
     </form>
+  </section>
+
+  <section class="card" id="licences" style="margin-top:24px">
+    <div class="card-head"><h2>Licences</h2></div>
+    <% if (licenceStatus.length) { %>
+      <p class="small">Their trades that need a licence:
+        <% licenceStatus.forEach((s, i) => { %><%= i ? ', ' : '' %><%= s.tradeName %> <span class="tag <%= s.status === 'checked' ? 'approved' : s.status === 'rejected' ? 'rejected' : 'pending' %>"><%= s.status === 'checked' ? 'verified' : s.status === 'missing' ? 'no licence yet' : s.status === 'rejected' ? 'not confirmed' : 'waiting' %></span><% }) %>
+      </p>
+    <% } %>
+    <% if (!licenceList.length) { %><p class="muted small">No licences added.</p><% } %>
+    <ul class="plain-list">
+      <% licenceList.forEach(l => { const kind = LICENCES.find(k => k.slug === l.kind) || { name: l.kind, register: 'wa', searchAs: '' }; const reg = REGISTERS[kind.register]; %>
+        <li>
+          <strong><%= kind.name %></strong> <%= l.number %>
+          <span class="tag <%= l.status === 'checked' ? 'approved' : l.status === 'rejected' ? 'rejected' : 'pending' %>"><%= l.status === 'checked' ? 'verified' : l.status === 'rejected' ? 'not confirmed' : 'waiting' %></span>
+          <br><span class="small muted">Check on the <a href="<%= reg.url %>" target="_blank" rel="noopener"><%= reg.name %></a><%= kind.searchAs ? ` (search as ${kind.searchAs})` : '' %><% if (l.note) { %> · Note: <%= l.note %><% } %><% if (l.checked_at) { %> · decided <%= ago(l.checked_at) %><% } %></span>
+          <% if (mayChange) { %>
+            <div class="person-actions" style="margin-top:6px">
+              <% const lact = (a, label, confirm) => { %><form method="post" action="/admin/users/<%= person.id %>/licences/<%= l.id %>/<%= a %>" data-confirm="<%= confirm %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn ghost small"><%= label %></button></form><% } %>
+              <% if (l.status !== 'checked') lact('checked', 'Verified on the register', `Mark ${l.number} verified? They'll be emailed and can quote on jobs that need it.`); %>
+              <% if (l.status !== 'pending') lact('pending', 'Back to waiting', 'Put this licence back to waiting? They stop getting jobs that need it until it is checked.'); %>
+              <% lact('remove', 'Remove', `Remove licence ${l.number}?`); %>
+            </div>
+            <% if (l.status !== 'rejected') { %>
+              <details class="reject-box" style="margin-top:6px">
+                <summary class="btn ghost small danger-text">Couldn't confirm it</summary>
+                <form method="post" action="/admin/users/<%= person.id %>/licences/<%= l.id %>/rejected">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <label class="small" for="ln-<%= l.id %>">Why? (they see this)</label>
+                  <input id="ln-<%= l.id %>" type="text" name="note" maxlength="200" required placeholder="e.g. Expired, or the name doesn't match">
+                  <button class="btn small">Save and email them</button>
+                </form>
+              </details>
+            <% } %>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+    <% if (mayChange) { %>
+      <form method="post" action="/admin/users/<%= person.id %>/licences" style="margin-top:14px">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="row">
+          <div class="field"><label for="l-kind">Add a licence</label>
+            <select id="l-kind" name="kind" required><option value="">Kind of licence</option><% LICENCES.forEach(k => { %><option value="<%= k.slug %>"><%= k.name %></option><% }) %></select></div>
+          <div class="field"><label for="l-number">Number</label><input id="l-number" type="text" name="number" maxlength="30" required></div>
+        </div>
+        <label class="check-row small"><input type="checkbox" name="checked" value="1"> <span>I've checked it on the register (mark it verified and email them)</span></label>
+        <button class="btn small" style="margin-top:10px">Add licence</button>
+      </form>
+    <% } %>
   </section>
 <% } %>
 

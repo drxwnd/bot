@@ -204,6 +204,64 @@ test('admin account controls: find, edit, reset, suspend and restore, with a his
   assert.notStrictEqual((await cust.get(`/admin/users/${c.id}`)).status, 200);
 });
 
+test('admin can fill in a tradie, plug in an ABN, verify licences and switch account type', async () => {
+  db.exec('DELETE FROM security_events; DELETE FROM blocked_ips');
+  const a = await login(makeUser('admin', 'Boss Five').email);
+  // A customer who's really a tradie: switched over, then their profile filled in for them.
+  const c = makeUser('customer', 'Pete Plumber');
+  db.prepare("UPDATE users SET email_verified_at = datetime('now') WHERE id = ?").run(c.id);
+  await a.get(`/admin/users/${c.id}`);
+  await a.post(`/admin/users/${c.id}/action/make-tradie`);
+  assert.strictEqual(one('SELECT role FROM users WHERE id = ?', c.id).role, 'tradie');
+  let page = await a.get(`/admin/users/${c.id}`);
+  assert.match(page.text, /Create business profile/);
+  await a.post(`/admin/users/${c.id}/business`, { business_name: 'Pete Plumbing', abn: '51 824 753 556', abn_checked: '1', trades: 'plumbing', sectors: 'housing', regions: 'northern', gst_registered: '1', tickets: 'White card', status: 'approved' });
+  const p = one('SELECT * FROM tradie_profiles WHERE user_id = ?', c.id);
+  assert.strictEqual(p.business_name, 'Pete Plumbing');
+  assert.strictEqual(p.abn_checked, '51824753556');
+  assert.strictEqual(p.gst_registered, 1);
+  assert.strictEqual(p.status, 'approved');
+  // Licence added and verified in one go; then put back, turned down with a reason, and removed.
+  await a.post(`/admin/users/${c.id}/licences`, { kind: 'plumbing-contractor', number: 'pc 1234', checked: '1' });
+  let l = one('SELECT * FROM tradie_licences WHERE user_id = ?', c.id);
+  assert.strictEqual(l.number, 'PC 1234');
+  assert.strictEqual(l.status, 'checked');
+  assert.ok(require('../src/licences').canWork(c.id, 'plumbing'));
+  await a.post(`/admin/users/${c.id}/licences/${l.id}/pending`);
+  assert.strictEqual(one('SELECT status FROM tradie_licences WHERE id = ?', l.id).status, 'pending');
+  await a.post(`/admin/users/${c.id}/licences/${l.id}/rejected`, {});
+  assert.strictEqual(one('SELECT status FROM tradie_licences WHERE id = ?', l.id).status, 'pending');
+  await a.post(`/admin/users/${c.id}/licences/${l.id}/rejected`, { note: 'Expired' });
+  assert.strictEqual(one('SELECT status FROM tradie_licences WHERE id = ?', l.id).status, 'rejected');
+  // Someone else's licence can't be changed through this person.
+  const other = makeUser('tradie');
+  db.prepare("INSERT INTO tradie_licences (user_id, kind, number) VALUES (?, 'painter', 'X1')").run(other.id);
+  const theirs = one('SELECT id FROM tradie_licences WHERE user_id = ?', other.id);
+  await a.post(`/admin/users/${c.id}/licences/${theirs.id}/checked`);
+  assert.strictEqual(one('SELECT status FROM tradie_licences WHERE id = ?', theirs.id).status, 'pending');
+  await a.post(`/admin/users/${c.id}/licences/${l.id}/remove`);
+  assert.strictEqual(one('SELECT COUNT(*) AS n FROM tradie_licences WHERE user_id = ?', c.id).n, 0);
+  page = await a.get(`/admin/users/${c.id}`);
+  assert.match(page.text, /Added Plumbing contractor licence<\/strong>: PC 1234, checked on the register/);
+  assert.match(page.text, /Removed Plumbing contractor licence PC 1234/);
+  // With a business profile they stay a tradie; a customer with jobs stays a customer.
+  await a.post(`/admin/users/${c.id}/action/make-customer`);
+  assert.strictEqual(one('SELECT role FROM users WHERE id = ?', c.id).role, 'tradie');
+  const d = makeUser('customer');
+  db.prepare("INSERT INTO jobs (customer_id, title, trade, suburb, postcode, region, description, budget, timing) VALUES (?, 'Tap', 'plumbing', 'Joondalup', '6027', 'northern', 'Leaky tap', 'under-500', 'flexible')").run(d.id);
+  await a.post(`/admin/users/${d.id}/action/make-tradie`);
+  assert.strictEqual(one('SELECT role FROM users WHERE id = ?', d.id).role, 'customer');
+});
+
+test('the ABN register answer is read safely', () => {
+  const abr = require('../src/abr');
+  const ok = abr.parse('cb({"Abn":"51824753556","AbnStatus":"Active","AbnStatusEffectiveFrom":"2000-01-01","EntityName":"SMITH, JO","EntityTypeName":"Individual/Sole Trader","Gst":null,"AddressState":"WA","AddressPostcode":"6010","BusinessName":["Jo Tiling"],"Message":""})');
+  assert.strictEqual(ok.active, true);
+  assert.strictEqual(ok.name, 'SMITH, JO');
+  assert.deepStrictEqual(ok.businessNames, ['Jo Tiling']);
+  assert.match(abr.parse('cb({"Abn":"","Message":"Search text is not a valid ABN or ACN"})').error, /not a valid/);
+});
+
 test('founding tradies: approval gives the first ones a free Pro month, once, and the email says so', async () => {
   db.exec('DELETE FROM security_events; DELETE FROM blocked_ips');
   const config = require('../src/config');

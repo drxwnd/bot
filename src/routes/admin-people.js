@@ -1,6 +1,8 @@
 // Admin control over people's accounts: find anyone, change their details, and the account-level
 // switches (confirm email, send a password reset, log out everywhere, turn off two-step, suspend).
-// For tradies, their business profile, status, ABN check and Pro too.
+// For tradies, their business profile (which you can fill in for them), status, ABN check (on the ABN
+// register by itself when ABR_GUID is set), licences and Pro too. You can also switch someone between
+// customer and tradie while they have nothing that ties them to one side.
 //
 // Mounted inside the admin router, so it's admins only with two-step on. Viewing is open to support
 // staff; changing anything needs the owner admin. Other admins' accounts are look-only here (staff are
@@ -15,6 +17,9 @@ const notify = require('../notify');
 const twostep = require('../twostep');
 const security = require('../security');
 const { can } = require('../permissions');
+const licences = require('../licences');
+const abr = require('../abr');
+const indexnow = require('../indexnow');
 const { flash, logOutEverywhere } = require('../middleware');
 const { oneLine, validAbn, list } = require('../helpers');
 
@@ -61,8 +66,20 @@ const q = {
   resetRecent: db.prepare("SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ? AND expires_at > datetime('now')"),
   resetInsert: db.prepare("INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))"),
   updateProfile: db.prepare(`UPDATE tradie_profiles SET business_name = @business_name, abn = @abn, trades = @trades, sectors = @sectors,
-    regions = @regions, insurer = @insurer, insurance_expiry = @insurance_expiry, years_trading = @years_trading, bio = @bio
+    other_trade = @other_trade, regions = @regions, tickets = @tickets, insurer = @insurer, insurance_expiry = @insurance_expiry,
+    years_trading = @years_trading, bio = @bio, gst_registered = @gst_registered
     WHERE user_id = @user_id`),
+  createProfile: db.prepare(`INSERT INTO tradie_profiles (user_id, business_name, abn, trades, sectors, other_trade, regions, tickets,
+    insurer, insurance_expiry, years_trading, bio, gst_registered)
+    VALUES (@user_id, @business_name, @abn, @trades, @sectors, @other_trade, @regions, @tickets, @insurer, @insurance_expiry,
+    @years_trading, @bio, @gst_registered)`),
+  jobCount: db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE customer_id = ?'),
+  quoteCount: db.prepare('SELECT COUNT(*) AS n FROM quotes WHERE tradie_id = ?'),
+  licenceCount: db.prepare('SELECT COUNT(*) AS n FROM tradie_licences WHERE user_id = ?'),
+  setRole: db.prepare('UPDATE users SET role = ? WHERE id = ?'),
+  licenceByKind: db.prepare('SELECT * FROM tradie_licences WHERE user_id = ? AND kind = ?'),
+  licenceWaiting: db.prepare("UPDATE tradie_licences SET status = 'pending', note = NULL, checked_at = NULL, checked_by = NULL WHERE id = ?"),
+  licenceDelete: db.prepare('DELETE FROM tradie_licences WHERE id = ?'),
   setStatus: db.prepare(`UPDATE tradie_profiles SET status = @status,
     approved_at = CASE WHEN @status = 'approved' THEN COALESCE(approved_at, datetime('now')) ELSE approved_at END,
     reject_reason = CASE WHEN @status = 'rejected' THEN @reason ELSE NULL END,
@@ -79,7 +96,7 @@ const clean = (s, n) => oneLine(s, n) || null;
 function mayChange(req, res, next) {
   if (can(req, 'team')) return next();
   flash(req, 'error', 'Support accounts can look but not change accounts. Ask the owner admin.');
-  res.redirect(req.originalUrl.replace(/\/[a-z-]+$/, ''));
+  res.redirect(`/admin/users/${Number(req.params.id)}`);
 }
 
 // The person being managed. Admin accounts are look-only here.
@@ -108,13 +125,21 @@ router.get('/users/find', (req, res) => {
   res.render('pages/admin-people', { title: 'Find an account', dashNav: 'users', people: q.search.all({ q: text, like, role }), text, role });
 });
 
-router.get('/users/:id', loadPerson, (req, res) => {
+router.get('/users/:id', loadPerson, async (req, res) => {
   const p = req.person;
+  const profile = p.role === 'tradie' ? q.profile.get(p.id) : null;
   res.render('pages/admin-person', {
     title: p.name,
     dashNav: 'users',
     person: p,
-    profile: p.role === 'tradie' ? q.profile.get(p.id) : null,
+    profile,
+    abnRecord: profile && profile.abn ? await abr.lookup(profile.abn) : null,
+    abrOn: Boolean(config.abrGuid),
+    licenceList: p.role === 'tradie' ? licences.forTradie(p.id) : [],
+    licenceStatus: profile ? licences.tradeStatus(p.id, profile.trades.split(',')) : [],
+    LICENCES: C.LICENCES,
+    REGISTERS: C.REGISTERS,
+    roleBlock: roleBlock(p),
     membership: q.membership.get(p.id) || null,
     jobs: p.role === 'customer' ? q.jobs.all(p.id) : [],
     quotes: p.role === 'tradie' ? q.quotes.all(p.id) : [],
@@ -166,6 +191,17 @@ router.post('/users/:id/details', loadPerson, mayChange, (req, res) => {
   res.redirect(back);
 });
 
+// Why someone can't be switched between customer and tradie (null if they can). Only while nothing ties
+// them to their side: no jobs posted as a customer; no business profile, quotes or licences as a tradie.
+function roleBlock(p) {
+  if (p.role === 'customer') return q.jobCount.get(p.id).n ? "They've posted jobs as a customer, so they stay a customer. They can make a separate tradie account with another email." : null;
+  if (p.role !== 'tradie') return 'Staff accounts stay staff.';
+  if (q.membership.get(p.id)) return "They're on a business's team. Remove them from that team first.";
+  if (q.profile.get(p.id)) return 'They have a business profile, so they stay a tradie.';
+  if (q.quoteCount.get(p.id).n || q.licenceCount.get(p.id).n) return 'They have quotes or licences, so they stay a tradie.';
+  return null;
+}
+
 // The one-click account switches.
 const ACTIONS = {
   'confirm-email': (req) => {
@@ -199,7 +235,22 @@ const ACTIONS = {
     q.restore.run(req.person.id);
     return ['Restored the account', 'Restored. They can log in again.'];
   },
+  'make-tradie': (req) => switchRole(req, 'customer', 'tradie'),
+  'make-customer': (req) => switchRole(req, 'tradie', 'customer'),
 };
+
+function switchRole(req, from, to) {
+  const p = req.person;
+  if (p.role !== from) return [null, `They're already a ${p.role}.`];
+  const block = roleBlock(p);
+  if (block) return [null, block];
+  q.setRole.run(to, p.id);
+  // Their open pages were built for the old side.
+  logOutEverywhere(p.id);
+  return [`Changed from ${from} to ${to}`, to === 'tradie'
+    ? "They're a tradie now. Fill in their business profile below, or they'll be asked for it when they next log in."
+    : "They're a customer now."];
+}
 
 router.post('/users/:id/action/:action', loadPerson, mayChange, (req, res) => {
   const fn = ACTIONS[req.params.action];
@@ -211,15 +262,16 @@ router.post('/users/:id/action/:action', loadPerson, mayChange, (req, res) => {
   res.redirect(`/admin/users/${req.person.id}`);
 });
 
-// A tradie's business profile, status, ABN check and Pro.
+// A tradie's business profile (made here if they haven't filled it in), status, ABN check and Pro.
 router.post('/users/:id/business', loadPerson, mayChange, (req, res) => {
   const p = req.person;
   const back = `/admin/users/${p.id}#business`;
-  const before = q.profile.get(p.id);
-  if (!before) {
-    flash(req, 'error', "They haven't added business details yet, so there's nothing to edit.");
+  if (p.role !== 'tradie') {
+    flash(req, 'error', 'Only tradies have a business profile. Switch them to a tradie first.');
     return res.redirect(back);
   }
+  const existing = q.profile.get(p.id);
+  const before = existing || { status: 'pending', abn: '', abn_checked: null, pro_until: null };
   const b = req.body;
   const values = {
     user_id: p.id,
@@ -228,15 +280,20 @@ router.post('/users/:id/business', loadPerson, mayChange, (req, res) => {
     trades: list(b.trades).filter((t) => C.tradeName[t]).join(','),
     sectors: list(b.sectors).filter((s) => C.sectorName[s]).join(','),
     regions: list(b.regions).filter((r) => C.regionName[r]).join(','),
+    other_trade: null,
+    tickets: String(b.tickets || '').trim().slice(0, 1000) || null,
+    gst_registered: b.gst_registered ? 1 : 0,
     insurer: clean(b.insurer, 100),
     insurance_expiry: isDate(b.insurance_expiry) ? b.insurance_expiry : null,
     years_trading: /^\d{1,2}$/.test(String(b.years_trading || '')) ? Number(b.years_trading) : null,
     bio: String(b.bio || '').trim().slice(0, 1500) || null,
   };
+  if (values.trades.split(',').includes('other')) values.other_trade = oneLine(b.other_trade, 60) || null;
   let error = null;
   if (!values.business_name) error = 'Enter a business name.';
   else if (values.abn && !validAbn(values.abn)) error = "That ABN doesn't pass the ABN check digits.";
   else if (!values.trades || !values.sectors || !values.regions) error = 'Pick at least one trade, kind of work and area.';
+  else if (values.trades.split(',').includes('other') && !values.other_trade) error = 'You ticked "Something else". Say what their trade is.';
   const status = ['pending', 'approved', 'rejected'].includes(b.status) ? b.status : before.status;
   const reason = oneLine(b.reject_reason, 300);
   if (!error && status === 'rejected' && before.status !== 'rejected' && !reason) error = 'Say why you are turning them down (they see this).';
@@ -250,9 +307,14 @@ router.post('/users/:id/business', loadPerson, mayChange, (req, res) => {
 
   const changes = [];
   db.transaction(() => {
-    q.updateProfile.run(values);
-    for (const k of ['business_name', 'abn', 'trades', 'sectors', 'regions', 'insurer', 'insurance_expiry', 'years_trading', 'bio']) {
-      if (String(before[k] ?? '') !== String(values[k] ?? '')) changes.push(k.replace(/_/g, ' '));
+    if (existing) {
+      q.updateProfile.run(values);
+      for (const k of ['business_name', 'abn', 'trades', 'other_trade', 'sectors', 'regions', 'tickets', 'insurer', 'insurance_expiry', 'years_trading', 'bio', 'gst_registered']) {
+        if (String(before[k] ?? '') !== String(values[k] ?? '')) changes.push(k.replace(/_/g, ' '));
+      }
+    } else {
+      q.createProfile.run(values);
+      changes.push('filled in their business profile');
     }
     if (status !== before.status) {
       q.setStatus.run({ user_id: p.id, status, reason: reason || null });
@@ -276,8 +338,66 @@ router.post('/users/:id/business', loadPerson, mayChange, (req, res) => {
   }
   if (status === 'approved' && before.status !== 'approved' && require('../pro').foundingPerk(p.id)) log(req, 'Gave the free founding Pro month');
   if (status !== before.status && status !== 'pending') notify.tradieReviewed(p.id, status);
+  // Their public profile appears or goes away.
+  if (status !== before.status && (status === 'approved' || before.status === 'approved')) indexnow.submit(`/tradies/${p.id}`);
   log(req, 'Changed business profile', changes.join(', '));
   flash(req, 'success', `Saved${status !== before.status ? ` and emailed them that they're ${status}` : ''}.`);
+  res.redirect(back);
+});
+
+// Licences. Add one for them (you can mark it checked straight away if you've looked it up on the
+// register), or change where one is at. They're emailed when a licence is checked or can't be confirmed.
+router.post('/users/:id/licences', loadPerson, mayChange, (req, res) => {
+  const p = req.person;
+  const back = `/admin/users/${p.id}#licences`;
+  const kind = C.LICENCES.find((l) => l.slug === req.body.kind);
+  const number = licences.cleanNumber(req.body.number);
+  if (p.role !== 'tradie') flash(req, 'error', 'Only tradies have licences.');
+  else if (!kind) flash(req, 'error', 'Pick the kind of licence.');
+  else if (!number) flash(req, 'error', 'Enter the licence number.');
+  else {
+    licences.add(p.id, kind.slug, number);
+    const row = q.licenceByKind.get(p.id, kind.slug);
+    const checked = Boolean(req.body.checked);
+    if (checked && row.status !== 'checked') {
+      licences.decide(row.id, 'checked', null, req.user.id);
+      notify.licenceDecided(row.id);
+    }
+    log(req, `Added ${kind.name}`, `${number}${checked ? ', checked on the register' : ''}`);
+    flash(req, 'success', checked ? `${kind.name} ${number} added and verified. We've emailed them.` : `${kind.name} ${number} added. It's waiting to be checked.`);
+  }
+  res.redirect(back);
+});
+
+router.post('/users/:id/licences/:lid/:action', loadPerson, mayChange, (req, res) => {
+  const p = req.person;
+  const back = `/admin/users/${p.id}#licences`;
+  const licence = licences.one(Number(req.params.lid));
+  const action = req.params.action;
+  if (!licence || licence.user_id !== p.id || !['checked', 'rejected', 'pending', 'remove'].includes(action)) {
+    flash(req, 'error', "That licence isn't theirs, or that isn't something you can do to it.");
+    return res.redirect(back);
+  }
+  const name = `${C.licenceName[licence.kind] || licence.kind} ${licence.number}`;
+  if (action === 'remove') {
+    q.licenceDelete.run(licence.id);
+    log(req, `Removed ${name}`);
+    flash(req, 'success', `Removed ${name}.`);
+  } else if (action === 'pending') {
+    q.licenceWaiting.run(licence.id);
+    log(req, `Put ${name} back to waiting`);
+    flash(req, 'success', `${name} is waiting to be checked again. They can't quote on jobs that need it until it's checked.`);
+  } else {
+    const note = action === 'rejected' ? oneLine(req.body.note, 200) : null;
+    if (action === 'rejected' && !note) {
+      flash(req, 'error', "Say why it couldn't be confirmed (they see this).");
+      return res.redirect(back);
+    }
+    licences.decide(licence.id, action, note, req.user.id);
+    notify.licenceDecided(licence.id);
+    log(req, action === 'checked' ? `Verified ${name}` : `Couldn't confirm ${name}`, note || '');
+    flash(req, 'success', action === 'checked' ? `${name} verified. We've emailed them.` : `${name} marked not confirmed. We've emailed them why.`);
+  }
   res.redirect(back);
 });
 

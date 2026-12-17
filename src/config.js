@@ -72,6 +72,9 @@ const config = {
   // emails table) instead of sent.
   emailFrom: process.env.EMAIL_FROM || `${process.env.SITE_NAME || 'Tradebench'} <hello@trade-bench.com>`,
   resendApiKey: process.env.RESEND_API_KEY || '',
+  // ABN Lookup web services GUID (free from abr.business.gov.au). With it, the admin's person page checks
+  // a tradie's ABN on the Australian Business Register by itself. Without it, there's a link to check by hand.
+  abrGuid: process.env.ABR_GUID || '',
   postmarkToken: process.env.POSTMARK_TOKEN || '',
 
   // Bing Webmaster Tools verification code (the content="..." value from its meta tag option).
