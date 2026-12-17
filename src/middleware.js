@@ -15,7 +15,10 @@ function loadSession(req, res, next) {
   req.user = req.session.uid ? getUser.get(req.session.uid) : null;
   // The session must carry the user's current key, the login mustn't have been disabled, and this
   // session mustn't have been logged out.
-  if (req.user && (req.session.sk !== req.user.session_key || req.user.disabled || isRevoked.get(req.session.sid || ''))) {
+  // A login lasts 30 days from when it was made. The cookie says so too, but a copied cookie could be
+  // replayed after that, and after its "logged out" record is tidied away, so the server checks.
+  const tooOld = !req.session.iat || Date.now() - req.session.iat > 30 * 24 * 60 * 60 * 1000;
+  if (req.user && (tooOld || req.session.sk !== req.user.session_key || req.user.disabled || isRevoked.get(req.session.sid || ''))) {
     req.user = null;
   }
   // Sessions from before session ids existed get one, so logging out can end them too.
@@ -101,6 +104,7 @@ function logIn(req, userId) {
   req.session.uid = userId;
   req.session.sk = keyFor.get(userId).session_key;
   req.session.sid = crypto.randomBytes(16).toString('hex');
+  req.session.iat = Date.now();
   req.session.csrf = crypto.randomBytes(24).toString('hex');
   // Remember this IP and device for this person (to spot a business reviewing itself).
   require('./reviewguard').recordDevice(req, userId);

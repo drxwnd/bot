@@ -5,9 +5,11 @@
 // Everyone: account settings.
 
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
+const notify = require('../notify');
 const db = require('../db');
-const { flash, notForYou, requireLogin, requireRole, requireCan, logIn, logOutEverywhere } = require('../middleware');
+const { flash, notForYou, requireLogin, requireRole, requireCan, logIn, logOutEverywhere, safeEqual } = require('../middleware');
 const { can } = require('../permissions');
 const C = require('../constants');
 const { oneOf } = C;
@@ -423,7 +425,29 @@ function twoStepPage(res, me, { setup = null, codes = null, justEnabled } = {}) 
     justEnabled,
     backupCodesLeft: twostep.isOn(me) ? twostep.backupCodesLeft(me.id) : 0,
     twoStepRequired: me.role === 'admin' && config.requireAdminTwoStep,
+    emailConfirmed: Boolean(me.email_verified_at),
+    needsEmailCode: needsEmailCode(me),
   });
+}
+
+// Turning two-step on needs the password and a confirmed email, so someone who signs up with another
+// person's address (or copies a logged-in cookie) can't lock the real owner out with their own phone.
+// An admin setting it up for the first time also needs a code we email them: an admin password
+// alone mustn't be enough to enrol an attacker's phone and get into the admin pages.
+const needsEmailCode = (me) => me.role === 'admin' && !twostep.isOn(me);
+const EMAIL_CODE_MINUTES = 15;
+const codeHash = (code) => crypto.createHash('sha256').update(`${config.sessionSecret}|${code}`).digest('hex');
+function sendEmailCode(req, me) {
+  const pending = req.session.enrolCode;
+  if (pending && pending.uid === me.id && Date.now() - pending.at < EMAIL_CODE_MINUTES * 60 * 1000) return;
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  req.session.enrolCode = { uid: me.id, hash: codeHash(code), at: Date.now() };
+  notify.twoStepEmailCode(me, code);
+}
+function emailCodeOk(req, me, code) {
+  const p = req.session.enrolCode;
+  if (!p || p.uid !== me.id || Date.now() - p.at > EMAIL_CODE_MINUTES * 60 * 1000) return false;
+  return safeEqual(p.hash, codeHash(String(code || '').trim()));
 }
 
 const codeLimit = limit('twostep-setup', 10, 15 * 60 * 1000, (req, res) => {
@@ -437,6 +461,7 @@ router.get('/dashboard/account/two-step', requireLogin, async (req, res, next) =
     // A code waiting to be scanned (first set-up or a new phone) is shown; if it's off and there isn't
     // one, a fresh one is made. If it's on with nothing pending, there's nothing to scan.
     const setup = (await twostep.details(me.id)) || (twostep.isOn(me) ? null : await twostep.begin(me.id));
+    if (setup && me.email_verified_at && needsEmailCode(me)) sendEmailCode(req, me);
     twoStepPage(res, me, { setup });
   } catch (err) {
     next(err);
@@ -444,11 +469,27 @@ router.get('/dashboard/account/two-step', requireLogin, async (req, res, next) =
 });
 
 router.post('/dashboard/account/two-step/enable', requireLogin, codeLimit, async (req, res, next) => {
+  const me = q.user.get(req.user.id);
+  const back = (msg) => {
+    flash(req, 'error', msg);
+    res.redirect('/dashboard/account/two-step');
+  };
+  if (!me.email_verified_at) return back('Confirm your email address first (Account page), then set up two-step login.');
+  if (!(await bcrypt.compare(String(req.body.password || '').slice(0, 200), me.password_hash))) {
+    require('../security').record(req, 'twostep_failed', 'wrong password while setting up two-step');
+    return back("Your password wasn't right.");
+  }
+  if (needsEmailCode(me) && !emailCodeOk(req, me, req.body.email_code)) {
+    require('../security').record(req, 'admin_twostep_failed', 'wrong emailed code while setting up two-step');
+    return back("The code from your email wasn't right. Check your inbox (and spam) for the newest one.");
+  }
   const codes = twostep.confirm(req.user.id, req.body.code);
   if (!codes) {
     flash(req, 'error', "That code didn't match. Check the time on your phone is set automatically, then try the newest code.");
     return res.redirect('/dashboard/account/two-step');
   }
+  req.session.enrolCode = null;
+  notify.twoStepOn(me);
   // Every other device logs in again, now with a code.
   logOutEverywhere(req.user.id);
   logIn(req, req.user.id);
@@ -505,6 +546,11 @@ router.post('/dashboard/account', requireLogin, (req, res) => {
   const company = me.role === 'customer' && can(req, 'team') ? oneLine(req.body.company, 100) || null : me.company;
   if (!name) {
     flash(req, 'error', 'Enter your name.');
+    return res.redirect('/dashboard/account');
+  }
+  // Contact details are only shared once a job is paid for, so they can't ride along in a name.
+  if (hasContactDetails(name, company)) {
+    flash(req, 'error', 'Take phone numbers, emails and web links out of your name and business name. We share contact details once a job is paid for.');
     return res.redirect('/dashboard/account');
   }
   q.updateUser.run(name, phone, company, req.body.email_alerts ? 1 : 0, me.id);

@@ -76,6 +76,12 @@ async function verifyLink(email) {
 }
 
 const user = (email) => db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+const confirmEmail = (email) => db.prepare("UPDATE users SET email_verified_at = datetime('now') WHERE email = ?").run(email);
+async function emailedCode(email) {
+  await mailer.flush();
+  const msg = [...mailer.outbox].reverse().find((m) => m.to === email && m.kind === 'twostep_code');
+  return msg && msg.text.match(/code on that page: (\d{6})/)[1];
+}
 
 // The code the person's phone would show right now, read from the key on the setup page.
 function phoneCode(html, stepOffset = 0) {
@@ -123,9 +129,13 @@ test('admin pages need two-step login, and a tradie needs a confirmed email to b
   assert.strictEqual(blocked.status, 302);
   assert.strictEqual(blocked.location, '/dashboard/account/two-step');
 
-  // Turn it on: scan (read the key), then enter the current code.
+  // Turn it on: needs a confirmed email, the password, and (admins) a code we email them.
+  confirmEmail('boss@test.local');
   const setup = await admin.get('/dashboard/account/two-step');
-  const done = await admin.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text) });
+  const emailCode = await emailedCode('boss@test.local');
+  let done = await admin.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text), password: 'longpassword' });
+  assert.ok(!user('boss@test.local').totp_enabled_at, 'admin needs the emailed code');
+  done = await admin.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text), password: 'longpassword', email_code: emailCode });
   assert.match(done.text, /Two-step login is on/);
   assert.strictEqual(done.text.match(/<li><code>[0-9a-f]{5}-[0-9a-f]{5}<\/code><\/li>/g).length, 10);
   assert.strictEqual((await admin.get('/admin')).status, 200);
@@ -152,8 +162,9 @@ test('admin pages need two-step login, and a tradie needs a confirmed email to b
 test('with two-step on, the password alone gets nowhere; each code and backup code works once', async () => {
   const b = browser();
   await signup(b, 'customer', 'Gus', 'gus@test.local');
+  confirmEmail('gus@test.local');
   const setup = await b.get('/dashboard/account/two-step');
-  const page = await b.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text) });
+  const page = await b.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text), password: 'longpassword' });
   const backup = page.text.match(/<li><code>([0-9a-f]{5}-[0-9a-f]{5})<\/code><\/li>/)[1];
   await b.post('/logout');
 
@@ -190,8 +201,9 @@ test('with two-step on, the password alone gets nowhere; each code and backup co
 test('a password reset still needs the two-step code, and confirms the email', async () => {
   const b = browser();
   await signup(b, 'customer', 'Ida', 'ida@test.local');
+  confirmEmail('ida@test.local');
   const setup = await b.get('/dashboard/account/two-step');
-  await b.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text) });
+  await b.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text), password: 'longpassword' });
   await b.post('/logout');
 
   const r = browser();
@@ -210,8 +222,9 @@ test('a password reset still needs the two-step code, and confirms the email', a
 test('six wrong codes and it waits', async () => {
   const b = browser();
   await signup(b, 'customer', 'Max', 'max@test.local');
+  confirmEmail('max@test.local');
   const setup = await b.get('/dashboard/account/two-step');
-  await b.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text) });
+  await b.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text), password: 'longpassword' });
   await b.post('/logout');
 
   const c = browser();
@@ -220,4 +233,23 @@ test('six wrong codes and it waits', async () => {
   for (let i = 0; i < 6; i++) await c.post('/login/2step', { code: '000000' });
   // Even the right code is refused until the wait is over.
   assert.strictEqual((await c.post('/login/2step', { code: phoneCode(setup.text, 1) })).status, 429);
+});
+
+test('two-step needs a confirmed email and the password to turn on, and the owner is emailed', async () => {
+  // The wrong codes above got this address blocked by the attack monitor (as they should).
+  db.exec('DELETE FROM security_events; DELETE FROM blocked_ips');
+  // Made directly: this file already uses up the sign-up limit for one address.
+  db.prepare("INSERT INTO users (email, password_hash, name, role) VALUES ('lou@test.local', ?, 'Lou', 'customer')").run(require('bcryptjs').hashSync('longpassword', 4));
+  const b = browser();
+  await login(b, 'lou@test.local');
+  let setup = await b.get('/dashboard/account/two-step');
+  assert.match(setup.text, /Confirm your email first/);
+  confirmEmail('lou@test.local');
+  setup = await b.get('/dashboard/account/two-step');
+  await b.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text), password: 'wrong-password' });
+  assert.ok(!user('lou@test.local').totp_enabled_at);
+  await b.post('/dashboard/account/two-step/enable', { code: phoneCode(setup.text), password: 'longpassword' });
+  assert.ok(user('lou@test.local').totp_enabled_at);
+  await mailer.flush();
+  assert.ok(mailer.outbox.some((m) => m.to === 'lou@test.local' && m.kind === 'twostep_on'));
 });

@@ -11,6 +11,12 @@
         <ul class="backup-codes"><% codes.forEach(c => { %><li><code><%= c %></code></li><% }) %></ul>
         <a class="btn" href="/dashboard/account">I've saved them</a>
       </section>
+    <% } else if (setup && !emailConfirmed) { %>
+      <section class="card">
+        <div class="card-head"><h2>Confirm your email first</h2></div>
+        <p>Two-step login can only be set up once you've confirmed your email address, so nobody else can set it up on your account.</p>
+        <a class="btn accent" href="/dashboard/account">Go to your account</a>
+      </section>
     <% } else if (setup) { %>
       <section class="card">
         <div class="card-head"><h2><%= on ? 'Move to a new phone' : 'Turn on two-step login' %></h2></div>
@@ -26,6 +32,8 @@
         <form method="post" action="/dashboard/account/two-step/enable">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <div class="field"><label for="code">Code from your app</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required autofocus></div>
+          <% if (needsEmailCode) { %><div class="field"><label for="email_code">Code we just emailed you</label><input id="email_code" name="email_code" inputmode="numeric" maxlength="6" required><span class="hint">Admin accounts need this too. It works for 15 minutes.</span></div><% } %>
+          <div class="field"><label for="tw-password">Your password</label><input id="tw-password" name="password" type="password" autocomplete="current-password" required></div>
           <button class="btn accent"><%= on ? 'Switch to this phone' : 'Turn on' %></button>
         </form>
       </section>

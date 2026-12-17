@@ -54,7 +54,8 @@ function needsRecheck(before, values) {
     (before.abn && before.abn !== values.abn) ||
     (before.licence_no || null) !== values.licence_no ||
     (before.insurer || null) !== values.insurer ||
-    (values.insurance_expiry !== before.insurance_expiry && (values.insurance_expiry || '') < today) ||
+    // A new expiry date on a policy that had already run out is checked by us before they quote again.
+    (values.insurance_expiry !== before.insurance_expiry && ((values.insurance_expiry || '') < today || (before.insurance_expiry || '') < today)) ||
     values.trades.some((t) => !oldTrades.includes(t)) ||
     (values.trades.includes('other') && (before.other_trade || null) !== values.other_trade)
   );
@@ -303,7 +304,7 @@ router.post('/dashboard/profile', requireRole('tradie'), requireCan('profile'), 
   else if (values.trades.includes('other') && !values.other_trade) error = 'You ticked "Something else". Tell us what your trade is, e.g. pest control or solar.';
   else if (!values.regions.length) error = "Pick the areas you'll travel to.";
   else if (!values.insurer || !values.insurance_expiry) error = 'We need your public liability insurer and expiry date.';
-  else if (hasContactDetails(values.business_name, values.bio, values.tickets, values.other_trade)) {
+  else if (hasContactDetails(values.name, values.business_name, values.bio, values.tickets, values.other_trade)) {
     error = 'Take out phone numbers, emails and web links. Customers get your contact details as soon as they pay.';
   }
 

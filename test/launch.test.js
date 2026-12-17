@@ -162,19 +162,19 @@ test('job alerts, fees, contact details and reminders', async () => {
 
   // The quote shows what the customer would actually pay, with the parts spelled out.
   page = await customer.get(`/jobs/${jobId}`);
-  assert.match(page.text, /\$204\.00<small>total<\/small>/);
-  assert.match(page.text, /\$200\.00 quote<\/span> <span>\+ \$4\.00 service fee/);
-  assert.ok(emailsTo('cleo@test.local', 'quote_received').some((e) => /\$204\.00/.test(e.subject) && /\$200\.00 for the job plus a \$4\.00 Tradebench service fee/.test(e.body_text)));
+  assert.match(page.text, /\$204\.30<small>total<\/small>/);
+  assert.match(page.text, /\$200\.00 quote<\/span> <span>\+ \$4\.30 service fee/);
+  assert.ok(emailsTo('cleo@test.local', 'quote_received').some((e) => /\$204\.30/.test(e.subject) && /\$200\.00 for the job plus a \$4\.30 Tradebench service fee/.test(e.body_text)));
   await customer.post(`/quotes/${quote.id}/accept`, { amount_cents: String(quote.amount_cents), quote_version: quoteVersion(db.prepare('SELECT * FROM quotes WHERE id = ?').get(quote.id)) });
   page = await customer.get(`/jobs/${jobId}`);
-  assert.match(page.text, /Pay \$204\.00 to lock it in/);
+  assert.match(page.text, /Pay \$204\.30 to lock it in/);
   assert.doesNotMatch(page.text, /tia@test\.local/, 'no contact details before payment');
 
   await customer.post(`/jobs/${jobId}/pay`);
   const payment = one('SELECT * FROM payments WHERE job_id = ?', jobId);
   assert.strictEqual(payment.status, 'held');
   assert.strictEqual(payment.fee_cents, 1500);
-  assert.strictEqual(payment.customer_fee_cents, 400);
+  assert.strictEqual(payment.customer_fee_cents, 430);
   page = await customer.get(`/jobs/${jobId}`);
   assert.match(page.text, /tia@test\.local/);
 
@@ -198,7 +198,7 @@ test('job alerts, fees, contact details and reminders', async () => {
 
   // Admin sees both fees as earnings.
   page = await admin.get('/admin');
-  assert.match(page.text, /Fees earned<\/span><b>\$19\.00/);
+  assert.match(page.text, /Fees earned<\/span><b>\$19\.30/);
 
   // The customer reviews, the tradie replies, and both show on the public profile.
   await customer.get(`/jobs/${jobId}`);

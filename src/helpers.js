@@ -16,17 +16,33 @@ function parseDollars(input) {
   return cents > 0 && cents <= 100_000_000 ? cents : null;
 }
 
-// Our fee on a job, taken from the tradie's payout: a percentage, with an optional minimum.
-// Never more than half the job, so a tiny job can't end up mostly fee.
-function feeFor(cents) {
-  const pct = Math.round((cents * config.feePercent) / 100);
-  return Math.min(Math.max(pct, config.minFeeCents), Math.floor(cents / 2));
+// Optional "Tradebench service fee" the customer pays on top at checkout: a percentage plus a flat
+// part (30c, Stripe's flat charge). 0 unless the percentage is switched on.
+function customerFeeFor(cents) {
+  if (!config.customerFeePercent || !(cents > 0)) return 0;
+  return Math.round((cents * config.customerFeePercent) / 100) + config.customerFeeFlatCents;
 }
 
-// Optional "Tradebench service fee" the customer pays on top at checkout. 0 unless switched on.
-function customerFeeFor(cents) {
-  return Math.round((cents * config.customerFeePercent) / 100);
+// What Stripe takes on a card payment of this many cents (an estimate: see config.stripePercent).
+function stripeCostFor(cents) {
+  return Math.ceil((cents * config.stripePercent) / 100) + config.stripeFixedCents;
 }
+
+// Our fee on a job, taken from the tradie's payout: a percentage, with an optional minimum. It's
+// never less than Stripe's charge for the payment (less whatever the customer's service fee covers),
+// so a small job doesn't cost us money. Never more than half the job, so a tiny job can't end up
+// mostly fee.
+function feeFor(cents) {
+  const pct = Math.round((cents * config.feePercent) / 100);
+  const customerFee = customerFeeFor(cents);
+  const coversStripe = Math.max(0, stripeCostFor(cents + customerFee) - customerFee);
+  return Math.min(Math.max(pct, config.minFeeCents, coversStripe), Math.floor(cents / 2));
+}
+
+// How the customer's service fee is described: "2% + 30c" (or "2%").
+const customerFeeLabel = config.customerFeeFlatCents
+  ? `${config.customerFeePercent}% + ${config.customerFeeFlatCents < 100 ? config.customerFeeFlatCents + 'c' : money(config.customerFeeFlatCents)}`
+  : `${config.customerFeePercent}%`;
 
 // How the tradie fee is described in copy: "4%" or "4% (minimum $15)".
 const feeLabel = config.minFeeCents
@@ -165,6 +181,8 @@ module.exports = {
   parseDollars,
   feeFor,
   customerFeeFor,
+  customerFeeLabel,
+  stripeCostFor,
   feeLabel,
   ago,
   shortDate,
@@ -179,5 +197,5 @@ module.exports = {
   STATUS_LABEL,
   quoteVersion,
   tradeNames,
-  locals: { tradeNames, quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeePercent: config.customerFeePercent, proMonthlyCents: config.proMonthlyCents, boostCents: config.boostCents, ago, shortDate, perthDate, formatAbn, abnVerified, STATUS_LABEL, ...C },
+  locals: { tradeNames, quoteVersion, money, feeFor, customerFeeFor, feeLabel, customerFeeLabel, customerFeePercent: config.customerFeePercent, proMonthlyCents: config.proMonthlyCents, boostCents: config.boostCents, ago, shortDate, perthDate, formatAbn, abnVerified, STATUS_LABEL, ...C },
 };

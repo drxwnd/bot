@@ -63,7 +63,9 @@ function safeNext(next) {
   try {
     const u = new URL(next, config.siteUrl);
     if (u.origin !== new URL(config.siteUrl).origin) return '/dashboard';
-    return u.pathname + u.search + u.hash;
+    // "/.//evil.com" tidies up to "//evil.com", which a browser reads as another site.
+    const out = u.pathname + u.search + u.hash;
+    return out.startsWith('//') ? '/dashboard' : out;
   } catch {
     return '/dashboard';
   }

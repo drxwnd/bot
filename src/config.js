@@ -49,6 +49,13 @@ const config = {
   testPayers: String(process.env.TEST_PAYERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Optional fee added on top for the customer at checkout ("Tradebench service fee": our service of holding the money and checking tradies, the same however they pay, so it isn't a card surcharge). 0 turns it off.
   customerFeePercent: Number(process.env.CUSTOMER_FEE_PERCENT || 0),
+  // A flat part of the customer's service fee, in cents, added when that fee is on. Stripe charges a
+  // flat 30c on every card payment, so this covers it. CUSTOMER_FEE_FLAT_DOLLARS=0 turns it off.
+  customerFeeFlatCents: Math.round(Number(process.env.CUSTOMER_FEE_FLAT_DOLLARS ?? 0.3) * 100),
+  // What Stripe charges per card payment (Australian cards: about 1.75% + 30c; some cards cost more).
+  // Our fee on a job never falls below this, so a small job can't cost us money.
+  stripePercent: Number(process.env.STRIPE_FEE_PERCENT ?? 1.75),
+  stripeFixedCents: Math.round(Number(process.env.STRIPE_FEE_FIXED_DOLLARS ?? 0.3) * 100),
   // Tradebench Pro, a monthly membership for tradies (0 turns it off): first look at bigger jobs, shown
   // first to customers (labelled Featured), and customers can invite them to quote.
   proMonthlyCents: Math.round(Number(process.env.PRO_MONTHLY_DOLLARS ?? 49) * 100),
@@ -92,6 +99,9 @@ const config = {
 for (const [name, value, max] of [
   ['PLATFORM_FEE_PERCENT', config.feePercent, 30],
   ['CUSTOMER_FEE_PERCENT', config.customerFeePercent, 10],
+  ['CUSTOMER_FEE_FLAT_DOLLARS', config.customerFeeFlatCents / 100, 20],
+  ['STRIPE_FEE_PERCENT', config.stripePercent, 10],
+  ['STRIPE_FEE_FIXED_DOLLARS', config.stripeFixedCents / 100, 5],
   ['MIN_FEE_DOLLARS', config.minFeeCents / 100, 500],
   ['MAX_QUOTE_DOLLARS', config.maxQuoteCents / 100, 10_000_000],
   ['HOME_MAX_QUOTE_DOLLARS', config.homeMaxQuoteCents / 100, 10_000_000],

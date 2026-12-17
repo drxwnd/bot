@@ -271,6 +271,14 @@ function teamInvite(invite, businessName, link) {
   send(invite.email, 'team_invite', E.teamInvite(invite, businessName, link));
 }
 
+function twoStepEmailCode(user, code) {
+  send(user, 'twostep_code', E.twoStepEmailCode(user, code));
+}
+
+function twoStepOn(user) {
+  send(user, 'twostep_on', E.twoStepOn(user));
+}
+
 function passwordReset(user, link) {
   send(user, 'password_reset', E.passwordReset(user, link));
 }
@@ -294,7 +302,7 @@ module.exports = {
   ...Object.fromEntries(
     Object.entries({
       jobPosted, quoteReceived, jobClosed, reviewReceived, reviewConfirm, reviewToCheck, outsideReviewApproved, newSignup, quoteAccepted, paymentHeld, paymentReleased, releaseRequested, refunded, newMessage,
-      tradieReviewed, tradieSubmitted, licenceAdded, jobOpened, jobBoosted, jobInvite, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert, supportQuestion, securityAlert,
+      tradieReviewed, tradieSubmitted, licenceAdded, jobOpened, jobBoosted, jobInvite, licenceDecided, disputeOpened, teamInvite, passwordReset, verifyEmail, adminAlert, supportQuestion, securityAlert, twoStepEmailCode, twoStepOn,
     }).map(([k, fn]) => [k, safe(fn)]),
   ),
   admins,

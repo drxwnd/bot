@@ -319,6 +319,26 @@ const T = {
       button: { label: 'Confirm my email', href: link },
     }),
 
+  twoStepEmailCode: (user, code) =>
+    layout({
+      subject: `Your ${config.siteName} code: ${code}`,
+      heading: 'Confirm it’s you',
+      lines: [
+        `Someone is setting up two-step login on your ${config.siteName} admin account. If it’s you, enter this code on that page: ${code}`,
+        'It works for 15 minutes. If it wasn’t you, change your password now: someone else knows it.',
+      ],
+    }),
+
+  twoStepOn: (user) =>
+    layout({
+      subject: `Two-step login is on for your ${config.siteName} account`,
+      heading: 'Two-step login is on',
+      lines: [
+        'Two-step login was just turned on (or moved to a new phone) for your account. Logging in now needs your password and a code from that phone.',
+        `If this wasn’t you, reply to this email straight away and we’ll lock the account.`,
+      ],
+    }),
+
   passwordReset: (user, link) =>
     layout({
       subject: `Reset your ${config.siteName} password`,

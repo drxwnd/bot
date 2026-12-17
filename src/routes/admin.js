@@ -146,7 +146,8 @@ const setupList = () => [
   ['Stripe webhook', config.stripeWebhookSecret ? 'Set' : 'Not set', Boolean(config.stripeWebhookSecret)],
   ['Email', config.resendApiKey ? 'Resend' : config.postmarkToken ? 'Postmark' : 'Not set up, emails are only logged below', config.emailEnabled],
   ['Tradie fee', `${config.feePercent}%${config.minFeeCents ? `, minimum ${config.minFeeCents / 100}` : ', no minimum'}`, true],
-  ['Customer service fee', config.customerFeePercent ? `${config.customerFeePercent}%` : 'Off', true],
+  ['Customer service fee', config.customerFeePercent ? require('../helpers').customerFeeLabel : 'Off', true],
+  ['Stripe card fee we allow for', `${config.stripePercent}% + ${config.stripeFixedCents}c (our fee never goes below it)`, true],
   ['Visitor stats', config.plausibleDomain ? `Plausible (${config.plausibleDomain})` : 'Off', Boolean(config.plausibleDomain)],
 ];
 
